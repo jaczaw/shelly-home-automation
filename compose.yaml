@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:17
+    container_name: shelly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-homeautomation}
+      POSTGRES_USER: ${POSTGRES_USER:-homeautomation}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: shelly-mosquitto
@@ -15,5 +33,6 @@ services:
       - mosquitto-log:/mosquitto/log
 
 volumes:
+  postgres-data:
   mosquitto-data:
   mosquitto-log:

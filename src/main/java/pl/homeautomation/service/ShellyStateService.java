@@ -1,61 +1,65 @@
 package pl.homeautomation.service;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import pl.homeautomation.persistence.DeviceStateHistoryRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import org.springframework.stereotype.Service;
-
 
 @Service
 public class ShellyStateService {
-
-    private static final Pattern OUTPUT_PAYLOAD =
-            Pattern.compile("\"output\"\\s*:\\s*(true|false)");
-
+    private final DeviceStateHistoryRepository history;
+    private final ObjectMapper mapper;
+    private final String deviceId;
     private final AtomicReference<Boolean> output = new AtomicReference<>();
     private final AtomicReference<Boolean> online = new AtomicReference<>();
     private final AtomicReference<String> lastMessage = new AtomicReference<>();
     private final AtomicReference<String> lastTopic = new AtomicReference<>();
     private final AtomicReference<Instant> lastUpdate = new AtomicReference<>();
 
+    public ShellyStateService(DeviceStateHistoryRepository history, ObjectMapper mapper,
+                              @Value("${automation.shelly.device-id}") String deviceId) {
+        this.history = history;
+        this.mapper = mapper;
+        this.deviceId = deviceId;
+    }
+
     public void acceptMqttMessage(String topic, String payload, String rpcResponseTopic) {
+        Instant now = Instant.now();
         lastMessage.set(payload);
         lastTopic.set(topic);
-        lastUpdate.set(Instant.now());
+        lastUpdate.set(now);
 
         if (topic.endsWith("/online")) {
-            online.set(Boolean.parseBoolean(payload.trim()));
+            Boolean value = Boolean.parseBoolean(payload.trim());
+            online.set(value);
+            history.append(deviceId, "device", output.get(), value, topic, payload, now);
             return;
         }
 
-        // NotifyStatus / status/switch:0: stan wyjścia może być pełnym
-        // snapshotem albo deltą. Aktualizujemy go tylko, gdy output występuje.
-        Matcher matcher = OUTPUT_PAYLOAD.matcher(payload);
-        if (matcher.find()) {
-            output.set(Boolean.parseBoolean(matcher.group(1)));
+        try {
+            JsonNode root = mapper.readTree(payload);
+            JsonNode outputNode = root.findValue("output");
+            if (outputNode != null && outputNode.isBoolean()) {
+                Boolean value = outputNode.booleanValue();
+                output.set(value);
+                String component = topic.contains("switch:")
+                    ? topic.substring(topic.lastIndexOf('/') + 1) : "switch";
+                history.append(deviceId, component, value, online.get(), topic, payload, now);
+            }
+        } catch (Exception _) {
+            // Invalid/non-JSON payloads are not interpreted as device state.
         }
-
-        // Odpowiedzi RPC są zachowywane w lastMessage; nie należy mylić
-        // potwierdzenia publikacji z faktycznym stanem przekaźnika.
     }
 
     public ShellySnapshot snapshot() {
-        return new ShellySnapshot(
-                output.get(),
-                online.get(),
-                lastTopic.get(),
-                lastMessage.get(),
-                lastUpdate.get()
-        );
+        return new ShellySnapshot(output.get(), online.get(), lastTopic.get(),
+                                  lastMessage.get(), lastUpdate.get());
     }
 
-    public record ShellySnapshot(
-            Boolean output,
-            Boolean online,
-            String lastTopic,
-            String lastMessage,
-            Instant lastUpdate
-    ) {}
+    public record ShellySnapshot(Boolean output, Boolean online, String lastTopic,
+                                 String lastMessage, Instant lastUpdate) {}
 }

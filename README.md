@@ -4,7 +4,8 @@ Przykładowy projekt: **Java 25 + Spring Boot 4.2.0 + Spring Integration 7.2.0 +
 
 Projekt demonstruje:
 - sterowanie Shelly przez MQTT RPC;
-- odbieranie odpowiedzi RPC, zdarzeń i stanu online;
+- odbieranie odpowiedzi RPC z korelacją `requestId`, timeoutem i zapisem wyniku;
+- trwałą historię zmian stanu urządzenia w PostgreSQL;
 - REST API aplikacji Spring Boot;
 - bezpośrednie sterowanie Shelly przez HTTP RPC;
 - rozdzielenie kanału transportowego od logiki aplikacji.
@@ -65,6 +66,7 @@ takim jak `direnv`.
 W katalogu projektu:
 ```bash
 docker compose up -d
+docker compose ps
 docker compose logs -f mosquitto
 ```
 
@@ -132,6 +134,19 @@ Ostatni odebrany stan MQTT:
 curl http://localhost:8080/api/shelly/status
 ```
 
+Historia stanów z PostgreSQL:
+```bash
+curl "http://localhost:8080/api/shelly/history?limit=100"
+```
+
+Wynik konkretnego RPC (użyj `requestId` zwróconego przez POST `/on`, `/off`
+lub `/status/request`):
+```bash
+curl http://localhost:8080/api/shelly/rpc/1764700000000001
+```
+Status wpisu RPC: `PENDING`, `COMPLETED`, `ERROR`, `TIMEOUT` lub `PUBLISH_FAILED`.
+Domyślny timeout odpowiedzi to 8 sekund; zmień go przez `SHELLY_RPC_TIMEOUT`.
+
 Sterowanie bezpośrednio przez HTTP RPC Shelly:
 ```bash
 curl -X POST http://localhost:8080/api/shelly/rest/on
@@ -157,17 +172,28 @@ Aplikacja subskrybuje `<mqtt-client-id>/rpc`, `<topic-prefix>/events/rpc`, `<top
 
 Wysłanie wiadomości MQTT z QoS 1 oznacza dostarczenie co najmniej raz, a nie gwarancję dokładnie jednego wykonania. Dlatego sterowanie używa jawnego `Switch.Set(on=true/false)`, a nie `Switch.Toggle`.
 
-Endpoint MQTT `/on` i `/off` zwraca HTTP 202 po opublikowaniu polecenia do brokera. To nie jest równoznaczne z potwierdzeniem wykonania polecenia przez Shelly. Potwierdzenia RPC są odbierane na `<client-id>/rpc`; powiadomienia o zmianie stanu są odbierane na `<topic-prefix>/events/rpc` (i opcjonalnie `status/switch:0`). W tej wersji przykładowej surowe ostatnie MQTT payloady są dostępne w endpointzie statusu; mapowanie odpowiedzi na requestId można rozbudować o korelację i timeout.
+Endpoint MQTT `/on` i `/off` zwraca HTTP 202 po opublikowaniu polecenia do brokera. To nie jest równoznaczne z potwierdzeniem wykonania polecenia przez Shelly. Odpowiedzi RPC są odbierane na `<client-id>/rpc` i korelowane po `id` z żądaniem. Wynik odczytasz przez `GET /api/shelly/rpc/{requestId}`. Powiadomienia o zmianie stanu są odbierane na `<topic-prefix>/events/rpc` (i opcjonalnie `status/switch:0`).
 
-## 9. Ograniczenia demonstratora
+## 9. PostgreSQL i trwałość danych
 
-- Stan jest przechowywany w pamięci aplikacji; restart usuwa historię.
-- Nie ma uwierzytelniania REST ani trwałej bazy danych.
+Compose uruchamia PostgreSQL 17 z wolumenem `postgres-data`. Schemat tabel
+`device_state_history` i `rpc_exchange` jest inicjalizowany przez `schema.sql`.
+Historia stanów przechowuje identyfikator urządzenia, komponent, `output`,
+`online`, topic MQTT, surowy payload i czas odebrania. Tabela `rpc_exchange`
+przechowuje żądania i odpowiedzi RPC, status, błąd oraz znaczniki czasu.
+Dane pozostają po restarcie kontenerów dzięki wolumenowi Docker. Usunięcie
+wolumenu `postgres-data` usuwa bazę. Hasło z `.env.example` jest demonstracyjne.
+
+## 10. Ograniczenia demonstratora
+
+- Historia stanu jest zapisywana dla komunikatów `online` oraz MQTT zawierających pole `output`.
+- Oczekiwanie na odpowiedź RPC działa w pamięci procesu; po restarcie aplikacji nierozstrzygnięte wywołania pozostają w bazie ze statusem `PENDING` i nie są automatycznie wznawiane.
+- Nie ma uwierzytelniania REST.
 - Mosquitto jest skonfigurowany do lokalnych testów bez uwierzytelniania.
 - HTTP RPC jest pokazany jako alternatywny transport; nie używaj jednocześnie kilku niezależnych systemów do sterowania tym samym przekaźnikiem bez uzgodnienia źródła prawdy.
 - Harmonogramy i logikę „po zmroku / o świcie” najlepiej wykonywać lokalnie w Shelly lub w niezależnym kontrolerze automatyki, aby działały także przy wyłączonej aplikacji Java.
 
-## 10. Dokumentacja
+## 11. Dokumentacja
 
 - Spring Integration MQTT: https://docs.spring.io/spring-integration/reference/mqtt.html
 - Spring Boot 4.2: https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/

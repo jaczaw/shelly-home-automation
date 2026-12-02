@@ -1,10 +1,17 @@
 server:
   port: 8080
-
 spring:
   application:
     name: shelly-home-automation
-
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/homeautomation}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+  sql:
+    init:
+      mode: always
 management:
   endpoints:
     web:
@@ -13,7 +20,6 @@ management:
   endpoint:
     health:
       show-details: never
-
 automation:
   mqtt:
     host: ${MQTT_HOST:localhost}
@@ -23,10 +29,9 @@ automation:
     password: ${MQTT_PASSWORD:}
     qos: 1
   shelly:
-    # Zmień na rzeczywisty identyfikator z Shelly > Device information.
-    device-id: ${SHELLY_DEVICE_ID:shelly1mini-123456789ABC}
-    # Domyślny prefiks tematów to device-id. Jeśli zmieniłeś topic_prefix,
-    # wpisz go tutaj.
-    topic-prefix: ${SHELLY_TOPIC_PREFIX:${automation.shelly.device-id}}
-    switch-id: ${SHELLY_SWITCH_ID:0}
-    http-base-url: ${SHELLY_HTTP_BASE_URL:http://192.168.1.50}
+    device-id: ${SHELLY_DEVICE_ID}
+    topic-prefix: ${SHELLY_TOPIC_PREFIX}
+    switch-id: ${SHELLY_SWITCH_ID}
+    http-base-url: ${SHELLY_HTTP_BASE_URL}
+  rpc:
+    timeout: ${SHELLY_RPC_TIMEOUT:8s}
