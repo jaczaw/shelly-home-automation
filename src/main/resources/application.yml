@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: shelly-home-automation
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+automation:
+  mqtt:
+    host: ${MQTT_HOST:localhost}
+    port: ${MQTT_PORT:1883}
+    client-id: ${MQTT_CLIENT_ID:java-home-automation}
+    username: ${MQTT_USERNAME:}
+    password: ${MQTT_PASSWORD:}
+    qos: 1
+  shelly:
+    # Zmień na rzeczywisty identyfikator z Shelly > Device information.
+    device-id: ${SHELLY_DEVICE_ID:shelly1mini-123456789ABC}
+    # Domyślny prefiks tematów to device-id. Jeśli zmieniłeś topic_prefix,
+    # wpisz go tutaj.
+    topic-prefix: ${SHELLY_TOPIC_PREFIX:${automation.shelly.device-id}}
+    switch-id: ${SHELLY_SWITCH_ID:0}
+    http-base-url: ${SHELLY_HTTP_BASE_URL:http://192.168.1.50}
