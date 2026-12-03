@@ -3,7 +3,6 @@ package pl.homeautomation.config;
 import com.hivemq.client.mqtt.datatypes.MqttQos;
 import com.hivemq.client.mqtt.mqtt3.Mqtt3Client;
 import com.hivemq.client.mqtt.mqtt3.message.connect.Mqtt3Connect;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.integration.annotation.ServiceActivator;
@@ -21,17 +20,12 @@ import java.nio.charset.StandardCharsets;
 public class MqttConfiguration {
 
     @Bean
-    Mqtt3ClientManager mqtt3ClientManager(
-            @Value("${automation.mqtt.host}") String host,
-            @Value("${automation.mqtt.port}") int port,
-            @Value("${automation.mqtt.client-id}") String clientId,
-            @Value("${automation.mqtt.username:}") String username,
-            @Value("${automation.mqtt.password:}") String password) {
+    Mqtt3ClientManager mqtt3ClientManager(MqttProperties mqtt) {
 
         var clientConfig = Mqtt3Client.builder()
-                .identifier(clientId)
-                .serverHost(host)
-                .serverPort(port)
+                .identifier(mqtt.clientId())
+                .serverHost(mqtt.host())
+                .serverPort(mqtt.port())
                 .automaticReconnectWithDefaultConfig()
                 .build()
                 .getConfig();
@@ -41,10 +35,10 @@ public class MqttConfiguration {
                 .cleanSession(true)
                 .keepAlive(60);
 
-        if (!username.isBlank()) {
+        if (!mqtt.username().isBlank()) {
             connectBuilder.simpleAuth()
-                    .username(username)
-                    .password(password.getBytes(StandardCharsets.UTF_8))
+                    .username(mqtt.username())
+                    .password(mqtt.password().getBytes(StandardCharsets.UTF_8))
                     .applySimpleAuth();
         }
 
@@ -59,9 +53,9 @@ public class MqttConfiguration {
 
     @Bean
     @ServiceActivator(inputChannel = "mqttOutboundChannel")
-    MessageHandler mqttOutboundHandler(Mqtt3ClientManager manager) {
+    MessageHandler mqttOutboundHandler(Mqtt3ClientManager manager, MqttProperties mqtt) {
         var handler = new Mqtt3MessageHandler(manager);
-        handler.setDefaultQos(MqttQos.AT_LEAST_ONCE);
+        handler.setDefaultQos(MqttQos.fromCode(mqtt.qos()));
         return handler;
     }
 
@@ -69,9 +63,8 @@ public class MqttConfiguration {
     IntegrationFlow mqttInboundFlow(
             Mqtt3ClientManager manager,
             ShellyMqttMessageHandler messageHandler,
-            @Value("${automation.shelly.topic-prefix}") String topicPrefix,
-            @Value("${automation.mqtt.client-id}") String clientId,
-            @Value("${automation.shelly.switch-id}") int switchId) {
+            MqttProperties mqtt,
+            ShellyProperties shelly) {
 
         // Shelly Gen2/Gen3:
         // - odpowiedzi RPC: <src>/rpc
@@ -81,12 +74,12 @@ public class MqttConfiguration {
         //   <topic-prefix>/status/switch:<id>
         var adapter = new Mqtt3MessageDrivenChannelAdapter(
                 manager,
-                clientId + "/rpc",
-                topicPrefix + "/events/rpc",
-                topicPrefix + "/online",
-                topicPrefix + "/status/switch:" + switchId
+                mqtt.clientId() + "/rpc",
+                shelly.topicPrefix() + "/events/rpc",
+                shelly.topicPrefix() + "/online",
+                shelly.topicPrefix() + "/status/switch:" + shelly.switchId()
         );
-        adapter.setQos(MqttQos.AT_LEAST_ONCE);
+        adapter.setQos(MqttQos.fromCode(mqtt.qos()));
         adapter.setPayloadType(String.class);
 
         return IntegrationFlow.from(adapter)

@@ -1,15 +1,16 @@
 package pl.homeautomation.mqtt;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Service;
+import pl.homeautomation.config.MqttProperties;
+import pl.homeautomation.config.RpcProperties;
+import pl.homeautomation.config.ShellyProperties;
 import pl.homeautomation.persistence.RpcExchangeRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.*;
@@ -30,19 +31,17 @@ public class ShellyRpcService {
 
     public ShellyRpcService(MessageChannel mqttOutboundChannel, ObjectMapper mapper,
                             RpcExchangeRepository repository,
-                            @Value("${automation.shelly.topic-prefix}") String topicPrefix,
-                            @Value("${automation.mqtt.client-id}") String source,
-                            @Value("${automation.shelly.device-id}") String deviceId,
-                            @Value("${automation.shelly.switch-id}") int switchId,
-                            @Value("${automation.rpc.timeout:8s}") Duration timeout) {
+                            MqttProperties mqtt,
+                            ShellyProperties shelly,
+                            RpcProperties rpc) {
         this.outbound = mqttOutboundChannel;
         this.mapper = mapper;
         this.repository = repository;
-        this.rpcTopic = topicPrefix + "/rpc";
-        this.source = source;
-        this.deviceId = deviceId;
-        this.switchId = switchId;
-        this.timeoutMillis = timeout.toMillis();
+        this.rpcTopic = shelly.topicPrefix() + "/rpc";
+        this.source = mqtt.clientId();
+        this.deviceId = shelly.deviceId();
+        this.switchId = shelly.switchId();
+        this.timeoutMillis = rpc.timeout().toMillis();
     }
 
     public RpcCommand sendSwitchSet(boolean on) {

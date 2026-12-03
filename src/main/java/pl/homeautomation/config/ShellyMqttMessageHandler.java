@@ -1,6 +1,5 @@
 package pl.homeautomation.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Component;
 import pl.homeautomation.mqtt.ShellyRpcService;
@@ -14,10 +13,10 @@ public class ShellyMqttMessageHandler {
     private final String responseTopic;
 
     public ShellyMqttMessageHandler(ShellyStateService stateService, ShellyRpcService rpcService,
-                                    @Value("${automation.mqtt.client-id}") String clientId) {
+                                    MqttProperties mqtt) {
         this.stateService = stateService;
         this.rpcService = rpcService;
-        this.responseTopic = clientId + "/rpc";
+        this.responseTopic = mqtt.clientId() + "/rpc";
     }
 
     public void handle(Message<?> message) {

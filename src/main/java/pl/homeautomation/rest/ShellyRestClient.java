@@ -1,9 +1,9 @@
 package pl.homeautomation.rest;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import pl.homeautomation.config.ShellyProperties;
 
 @Component
 public class ShellyRestClient {
@@ -11,13 +11,9 @@ public class ShellyRestClient {
     private final RestClient restClient;
     private final int switchId;
 
-    public ShellyRestClient(
-            RestClient.Builder builder,
-            @Value("${automation.shelly.http-base-url}") String baseUrl,
-            @Value("${automation.shelly.switch-id}") int switchId) {
-
-        this.restClient = builder.baseUrl(baseUrl).build();
-        this.switchId = switchId;
+    public ShellyRestClient(RestClient.Builder builder, ShellyProperties shelly) {
+        this.restClient = builder.baseUrl(shelly.httpBaseUrl()).build();
+        this.switchId = shelly.switchId();
     }
 
     public String setSwitch(boolean on) {

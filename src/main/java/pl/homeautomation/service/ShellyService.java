@@ -1,7 +1,7 @@
 package pl.homeautomation.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pl.homeautomation.config.ShellyProperties;
 import pl.homeautomation.mqtt.ShellyMqttPublisher;
 import pl.homeautomation.mqtt.ShellyRpcService;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository;
@@ -20,13 +20,13 @@ public class ShellyService {
     public ShellyService(ShellyMqttPublisher mqttPublisher, ShellyRpcService rpcService,
                          ShellyRestClient restClient, ShellyStateService stateService,
                          DeviceStateHistoryRepository history,
-                         @Value("${automation.shelly.device-id}") String deviceId) {
+                         ShellyProperties shelly) {
         this.mqttPublisher = mqttPublisher;
         this.rpcService = rpcService;
         this.restClient = restClient;
         this.stateService = stateService;
         this.history = history;
-        this.deviceId = deviceId;
+        this.deviceId = shelly.deviceId();
     }
 
     public ShellyRpcService.RpcCommand turnOn() { return mqttPublisher.setSwitch(true); }

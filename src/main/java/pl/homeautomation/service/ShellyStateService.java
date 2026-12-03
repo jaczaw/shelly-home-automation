@@ -1,7 +1,7 @@
 package pl.homeautomation.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pl.homeautomation.config.ShellyProperties;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -21,10 +21,10 @@ public class ShellyStateService {
     private final AtomicReference<Instant> lastUpdate = new AtomicReference<>();
 
     public ShellyStateService(DeviceStateHistoryRepository history, ObjectMapper mapper,
-                              @Value("${automation.shelly.device-id}") String deviceId) {
+                              ShellyProperties shelly) {
         this.history = history;
         this.mapper = mapper;
-        this.deviceId = deviceId;
+        this.deviceId = shelly.deviceId();
     }
 
     public void acceptMqttMessage(String topic, String payload, String rpcResponseTopic) {
