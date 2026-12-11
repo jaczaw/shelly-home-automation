@@ -5,13 +5,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { catchError, finalize, forkJoin, interval, of, startWith, switchMap } from 'rxjs';
+import { catchError, finalize, forkJoin, interval, of, switchMap } from 'rxjs';
 import {
   HealthResponse,
   OpenApiInfoResponse,
-  WebSocketConnectionState,
 } from '../../core/models/shelly.models';
 import { ShellyApiService } from '../../core/services/shelly-api.service';
+import { ShellyEventsService } from '../../core/services/shelly-events.service';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
@@ -30,39 +30,31 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 })
 export class DiagnosticsComponent {
   private readonly api = inject(ShellyApiService);
+  private readonly events = inject(ShellyEventsService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly health = signal<HealthResponse | null>(null);
-  protected readonly wsConnection = signal<WebSocketConnectionState | null>(null);
+  protected readonly wsConnection = this.events.webSocketState;
+  protected readonly liveConnected = this.events.connected;
   protected readonly openApi = signal<OpenApiInfoResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly lastRefresh = signal<Date | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
-    interval(10_000)
+    this.refresh();
+
+    interval(30_000)
       .pipe(
-        startWith(0),
         switchMap(() =>
           forkJoin({
             health: this.api.getHealth().pipe(catchError(() => of(null))),
-            ws: this.api.getWebSocketConnection().pipe(catchError(() => of(null))),
             openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((result) => {
-        this.health.set(result.health);
-        this.wsConnection.set(result.ws);
-        this.openApi.set(result.openApi);
-        this.lastRefresh.set(new Date());
-        if (!result.health && !result.ws && !result.openApi) {
-          this.errorMessage.set('Brak połączenia z backendem.');
-        } else {
-          this.errorMessage.set(null);
-        }
-      });
+      .subscribe((result) => this.applyHealth(result.health, result.openApi));
   }
 
   protected refresh(): void {
@@ -71,23 +63,13 @@ export class DiagnosticsComponent {
 
     forkJoin({
       health: this.api.getHealth().pipe(catchError(() => of(null))),
-      ws: this.api.getWebSocketConnection().pipe(catchError(() => of(null))),
       openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
     })
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((result) => {
-        this.health.set(result.health);
-        this.wsConnection.set(result.ws);
-        this.openApi.set(result.openApi);
-        this.lastRefresh.set(new Date());
-
-        if (!result.health && !result.ws && !result.openApi) {
-          this.errorMessage.set('Brak połączenia z backendem.');
-        }
-      });
+      .subscribe((result) => this.applyHealth(result.health, result.openApi));
   }
 
   protected healthStatus(): string {
@@ -96,5 +78,24 @@ export class DiagnosticsComponent {
 
   protected wsStatus(): string {
     return this.wsConnection()?.connected ? 'ONLINE' : 'OFFLINE';
+  }
+
+  protected sseStatus(): string {
+    return this.liveConnected() ? 'ONLINE' : 'OFFLINE';
+  }
+
+  private applyHealth(
+    health: HealthResponse | null,
+    openApi: OpenApiInfoResponse | null,
+  ): void {
+    this.health.set(health);
+    this.openApi.set(openApi);
+    this.lastRefresh.set(new Date());
+
+    if (!health && !openApi) {
+      this.errorMessage.set('Brak połączenia z backendem.');
+    } else {
+      this.errorMessage.set(null);
+    }
   }
 }

@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import pl.homeautomation.events.ShellyEventPublisher;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository.StateHistoryEntry;
 import pl.homeautomation.persistence.RpcExchangeRepository.RpcExchange;
 import pl.homeautomation.rpc.RpcCommand;
@@ -18,7 +20,12 @@ import java.util.List;
 @RequestMapping("/api/shelly")
 public class ShellyController implements ShellyApi {
     private final ShellyService service;
-    public ShellyController(ShellyService service) { this.service = service; }
+    private final ShellyEventPublisher events;
+
+    public ShellyController(ShellyService service, ShellyEventPublisher events) {
+        this.service = service;
+        this.events = events;
+    }
 
     @Override
     public ResponseEntity<RpcCommand> turnOn() { return ResponseEntity.accepted().body(service.turnOn()); }
@@ -72,6 +79,11 @@ public class ShellyController implements ShellyApi {
     @Override
     public ResponseEntity<ConnectionState> webSocketConnection() {
         return ResponseEntity.ok(service.webSocketState());
+    }
+
+    @Override
+    public SseEmitter events() {
+        return events.subscribe(service.snapshot(), service.webSocketState());
     }
 
     private ResponseEntity<RpcResult> webSocketResponse(RpcResult result) {

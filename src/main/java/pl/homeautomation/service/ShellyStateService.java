@@ -3,6 +3,7 @@ package pl.homeautomation.service;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.stereotype.Service;
 import pl.homeautomation.config.ShellyProperties;
+import pl.homeautomation.events.ShellyEventPublisher;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -13,6 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @Service
 public class ShellyStateService {
     private final DeviceStateHistoryRepository history;
+    private final ShellyEventPublisher events;
     private final ObjectMapper mapper;
     private final String deviceId;
     private final AtomicReference<Boolean> output = new AtomicReference<>();
@@ -21,9 +23,10 @@ public class ShellyStateService {
     private final AtomicReference<String> lastTopic = new AtomicReference<>();
     private final AtomicReference<Instant> lastUpdate = new AtomicReference<>();
 
-    public ShellyStateService(DeviceStateHistoryRepository history, ObjectMapper mapper,
-                              ShellyProperties shelly) {
+    public ShellyStateService(DeviceStateHistoryRepository history, ShellyEventPublisher events,
+                              ObjectMapper mapper, ShellyProperties shelly) {
         this.history = history;
+        this.events = events;
         this.mapper = mapper;
         this.deviceId = shelly.deviceId();
     }
@@ -46,6 +49,7 @@ public class ShellyStateService {
             Boolean value = Boolean.parseBoolean(payload.trim());
             online.set(value);
             history.append(deviceId, "device", output.get(), value, topic, payload, now);
+            events.publishSnapshot(snapshot());
             return;
         }
 
@@ -62,6 +66,7 @@ public class ShellyStateService {
         } catch (Exception _) {
             // Invalid/non-JSON payloads are not interpreted as device state.
         }
+        events.publishSnapshot(snapshot());
     }
 
     public ShellySnapshot snapshot() {

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import pl.homeautomation.config.MqttProperties;
 import pl.homeautomation.config.RpcProperties;
 import pl.homeautomation.config.ShellyProperties;
+import pl.homeautomation.events.ShellyEventPublisher;
 import pl.homeautomation.persistence.RpcExchangeRepository;
 import pl.homeautomation.rpc.RpcCorrelationService;
 import pl.homeautomation.rpc.RpcResult;
@@ -118,7 +119,7 @@ class ShellyWebSocketRpcServiceTest {
 
     private ShellyWebSocketRpcService service(FakeTransport transport, Duration timeout) {
         var correlation = new RpcCorrelationService(mapper, repository,
-            new RpcProperties(timeout), shelly);
+            mock(ShellyEventPublisher.class), new RpcProperties(timeout), shelly);
         return new ShellyWebSocketRpcService(transport, correlation, stateService,
             mapper, mqtt, shelly);
     }

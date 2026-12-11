@@ -8,6 +8,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import pl.homeautomation.config.RpcProperties;
 import pl.homeautomation.config.ShellyProperties;
+import pl.homeautomation.events.ShellyEventPublisher;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -30,6 +31,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
     private final URI uri;
     private final Duration connectTimeout;
     private final HttpClient httpClient;
+    private final ShellyEventPublisher events;
     private final ScheduledExecutorService scheduler;
     private final AtomicReference<WebSocket> socket = new AtomicReference<>();
     private final AtomicReference<ConnectionState> state;
@@ -44,9 +46,11 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
     private CompletableFuture<WebSocket> connectFuture;
     private CompletableFuture<WebSocket> sendChain = CompletableFuture.completedFuture(null);
 
-    public JdkShellyWebSocketTransport(ShellyProperties shelly, RpcProperties rpc) {
+    public JdkShellyWebSocketTransport(ShellyProperties shelly, RpcProperties rpc,
+                                       ShellyEventPublisher events) {
         this.uri = URI.create(resolveUrl(shelly));
         this.connectTimeout = rpc.timeout();
+        this.events = events;
         this.httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
         this.state = new AtomicReference<>(new ConnectionState(false, uri.toString(), null));
         this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -54,6 +58,12 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
             thread.setDaemon(true);
             return thread;
         });
+        events.publishWebSocketState(state.get());
+    }
+
+    private void updateState(ConnectionState newState) {
+        state.set(newState);
+        events.publishWebSocketState(newState);
     }
 
     @Override
@@ -100,7 +110,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
             current.abort();
         }
         httpClient.close();
-        state.set(new ConnectionState(false, uri.toString(), "Zamknięto klienta WebSocket"));
+        updateState(new ConnectionState(false, uri.toString(), "Zamknięto klienta WebSocket"));
     }
 
     private CompletableFuture<WebSocket> ensureConnected() {
@@ -124,7 +134,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
                 .thenApply(webSocket -> {
                     socket.set(webSocket);
                     reconnectAttempt.set(0);
-                    state.set(new ConnectionState(true, uri.toString(), null));
+                    updateState(new ConnectionState(true, uri.toString(), null));
                     Runnable handler = connectedHandler.get();
                     if (handler != null) {
                         try {
@@ -137,7 +147,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
                 })
                 .whenComplete((webSocket, error) -> {
                     if (error != null) {
-                        state.set(new ConnectionState(false, uri.toString(), rootMessage(error)));
+                        updateState(new ConnectionState(false, uri.toString(), rootMessage(error)));
                         scheduleReconnect();
                     }
                 });
@@ -212,7 +222,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
 
         @Override
         public void onOpen(WebSocket webSocket) {
-            state.set(new ConnectionState(true, uri.toString(), null));
+            updateState(new ConnectionState(true, uri.toString(), null));
             webSocket.request(1);
         }
 
@@ -239,7 +249,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             socket.compareAndSet(webSocket, null);
             resetSendChain();
-            state.set(new ConnectionState(false, uri.toString(),
+            updateState(new ConnectionState(false, uri.toString(),
                 "Zamknięto połączenie: " + statusCode + " " + reason));
             scheduleReconnect();
             return null;
@@ -249,7 +259,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
         public void onError(WebSocket webSocket, Throwable error) {
             socket.compareAndSet(webSocket, null);
             resetSendChain();
-            state.set(new ConnectionState(false, uri.toString(), rootMessage(error)));
+            updateState(new ConnectionState(false, uri.toString(), rootMessage(error)));
             scheduleReconnect();
         }
     }

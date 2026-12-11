@@ -2,6 +2,7 @@ package pl.homeautomation.service;
 
 import org.junit.jupiter.api.Test;
 import pl.homeautomation.config.ShellyProperties;
+import pl.homeautomation.events.ShellyEventPublisher;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -15,7 +16,8 @@ class ShellyStateServiceTest {
     @Test
     void shouldExtractOutputAndPersistHistory() {
         var repository = mock(DeviceStateHistoryRepository.class);
-        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
+        var service = new ShellyStateService(repository, mock(ShellyEventPublisher.class),
+            new ObjectMapper(), properties);
         service.acceptMqttMessage("shelly-test/status/switch:0",
             "{\"id\":0,\"output\":true}");
         assertThat(service.snapshot().output()).isTrue();
@@ -26,7 +28,8 @@ class ShellyStateServiceTest {
     @Test
     void shouldPersistOnlineState() {
         var repository = mock(DeviceStateHistoryRepository.class);
-        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
+        var service = new ShellyStateService(repository, mock(ShellyEventPublisher.class),
+            new ObjectMapper(), properties);
         service.acceptMqttMessage("shelly-test/online", "true");
         assertThat(service.snapshot().online()).isTrue();
         verify(repository).append(eq("shelly-test"), eq("device"), isNull(), eq(true),
@@ -36,7 +39,8 @@ class ShellyStateServiceTest {
     @Test
     void shouldExtractOutputFromWebSocketNotification() {
         var repository = mock(DeviceStateHistoryRepository.class);
-        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
+        var service = new ShellyStateService(repository, mock(ShellyEventPublisher.class),
+            new ObjectMapper(), properties);
         String payload = """
             {"src":"shelly-test","method":"NotifyStatus","params":{"switch:0":{"id":0,"output":true}}}
             """.trim();

@@ -3,6 +3,7 @@ package pl.homeautomation.rpc;
 import org.springframework.stereotype.Service;
 import pl.homeautomation.config.RpcProperties;
 import pl.homeautomation.config.ShellyProperties;
+import pl.homeautomation.events.ShellyEventPublisher;
 import pl.homeautomation.persistence.RpcExchangeRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -20,15 +21,18 @@ import java.util.concurrent.atomic.AtomicLong;
 public class RpcCorrelationService {
     private final ObjectMapper mapper;
     private final RpcExchangeRepository repository;
+    private final ShellyEventPublisher events;
     private final String deviceId;
     private final long timeoutMillis;
     private final AtomicLong ids = new AtomicLong(System.currentTimeMillis() * 1000);
     private final Map<Long, CompletableFuture<RpcResult>> pending = new ConcurrentHashMap<>();
 
     public RpcCorrelationService(ObjectMapper mapper, RpcExchangeRepository repository,
-                                 RpcProperties rpc, ShellyProperties shelly) {
+                                 ShellyEventPublisher events, RpcProperties rpc,
+                                 ShellyProperties shelly) {
         this.mapper = mapper;
         this.repository = repository;
+        this.events = events;
         this.deviceId = shelly.deviceId();
         this.timeoutMillis = rpc.timeout().toMillis();
     }
@@ -48,6 +52,7 @@ public class RpcCorrelationService {
 
         Instant requestedAt = Instant.now();
         repository.insert(requestId, transport, deviceId, method, payload, requestedAt);
+        publishExchange(requestId);
 
         CompletableFuture<RpcResult> future = new CompletableFuture<>();
         pending.put(requestId, future);
@@ -57,6 +62,7 @@ public class RpcCorrelationService {
                 (error != null && error.getCause() instanceof TimeoutException)) {
                 repository.complete(requestId, null, "TIMEOUT",
                     "Brak odpowiedzi Shelly przez " + timeoutMillis + " ms", Instant.now());
+                publishExchange(requestId);
             }
         });
 
@@ -66,6 +72,7 @@ public class RpcCorrelationService {
     public void fail(long requestId, String status, String errorMessage) {
         CompletableFuture<RpcResult> future = pending.remove(requestId);
         repository.complete(requestId, null, status, errorMessage, Instant.now());
+        publishExchange(requestId);
         if (future != null) {
             future.completeExceptionally(new RpcSendException(status, errorMessage));
         }
@@ -90,6 +97,7 @@ public class RpcCorrelationService {
             CompletableFuture<RpcResult> future = pending.get(requestId);
             repository.complete(requestId, payload, failed ? "ERROR" : "COMPLETED",
                 errorText, completedAt);
+            publishExchange(requestId);
             if (future == null) return false;
 
             future.complete(new RpcResult(requestId, failed ? "ERROR" : "COMPLETED",
@@ -106,6 +114,10 @@ public class RpcCorrelationService {
 
     public long timeoutMillis() {
         return timeoutMillis;
+    }
+
+    private void publishExchange(long requestId) {
+        repository.find(requestId).ifPresent(events::publishRpcExchange);
     }
 
     public record PreparedRpc(long requestId, String method, String payload,

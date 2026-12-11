@@ -4,18 +4,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { catchError, EMPTY, filter, finalize, interval, of, startWith, switchMap, throwError } from 'rxjs';
+import { catchError, finalize, of, switchMap, throwError } from 'rxjs';
 import {
   ApiError,
   RpcCommand,
   RpcExchange,
   RpcResult,
-  ShellySnapshot,
-  WebSocketConnectionState,
 } from '../../core/models/shelly.models';
 import { NotificationService } from '../../core/services/notification.service';
 import { RpcPollingService } from '../../core/services/rpc-polling.service';
 import { ShellyApiService } from '../../core/services/shelly-api.service';
+import { ShellyEventsService } from '../../core/services/shelly-events.service';
 import {
   JsonViewerDialogComponent,
   JsonViewerDialogData,
@@ -46,12 +45,14 @@ export class DashboardComponent {
   private readonly api = inject(ShellyApiService);
   private readonly polling = inject(RpcPollingService);
   private readonly notifications = inject(NotificationService);
+  private readonly events = inject(ShellyEventsService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly snapshot = signal<ShellySnapshot | null>(null);
+  protected readonly snapshot = this.events.snapshot;
+  protected readonly wsConnection = this.events.webSocketState;
+  protected readonly liveConnected = this.events.connected;
   protected readonly rpcExchanges = signal<RpcExchange[]>([]);
-  protected readonly wsConnection = signal<WebSocketConnectionState | null>(null);
   protected readonly loading = signal(false);
   protected readonly actionLoading = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
@@ -61,23 +62,9 @@ export class DashboardComponent {
   constructor() {
     this.refreshAll();
 
-    interval(5_000)
-      .pipe(
-        startWith(0),
-        filter(() => document.visibilityState === 'visible'),
-        switchMap(() => this.api.getSnapshot().pipe(catchError(() => EMPTY))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((snapshot) => this.snapshot.set(snapshot));
-
-    interval(5_000)
-      .pipe(
-        startWith(0),
-        filter(() => document.visibilityState === 'visible'),
-        switchMap(() => this.api.getWebSocketConnection().pipe(catchError(() => EMPTY))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((state) => this.wsConnection.set(state));
+    this.events.rpc$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((exchange) => this.upsertRpc(exchange));
   }
 
   protected refreshAll(): void {

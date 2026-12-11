@@ -44,6 +44,10 @@
           Ostatnie odświeżenie:
           {{ lastRefresh() ? (lastRefresh() | date: 'dd.MM.yyyy HH:mm:ss') : '—' }}
         </p>
+        <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+          <span class="text-sm text-slate-600">Strumień zdarzeń SSE</span>
+          <app-status-badge [status]="sseStatus()" />
+        </div>
       </mat-card-content>
     </mat-card>
 

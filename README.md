@@ -322,6 +322,16 @@ Historia stanów z PostgreSQL:
 curl "http://localhost:8080/api/shelly/history?limit=100"
 ```
 
+Strumień zdarzeń na żywo dla panelu WWW (SSE):
+```bash
+curl -N http://localhost:8080/api/shelly/events
+```
+
+Zdarzenia `state` informują o zmianie stanu urządzenia, `rpc` o utworzeniu
+lub zakończeniu wymiany RPC, a `ws` o zmianie stanu połączenia WebSocket.
+Po nawiązaniu połączenia klient otrzymuje bieżący snapshot i stan WebSocket.
+Heartbeat jest wysyłany co 15 sekund, aby utrzymać połączenie przez Nginx.
+
 Wynik konkretnego RPC (użyj `requestId` zwróconego przez POST `/on`, `/off`
 lub `/status/request`):
 ```bash

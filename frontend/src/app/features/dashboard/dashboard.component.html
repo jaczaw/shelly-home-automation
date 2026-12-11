@@ -8,6 +8,18 @@
     </div>
 
     <div class="flex items-center gap-2">
+      <span
+        class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium"
+        [class]="liveConnected() ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+        [title]="liveConnected() ? 'Strumień SSE aktywny' : 'Brak strumienia SSE — dane mogą być opóźnione'"
+      >
+        <span
+          class="h-2 w-2 rounded-full"
+          [class]="liveConnected() ? 'bg-emerald-500' : 'bg-amber-500'"
+        ></span>
+        {{ liveConnected() ? 'Live' : 'Łączenie…' }}
+      </span>
+
       @if (loading()) {
         <mat-spinner diameter="22" />
       }

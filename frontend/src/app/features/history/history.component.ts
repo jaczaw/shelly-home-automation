@@ -5,9 +5,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { catchError, EMPTY, finalize, interval, startWith, switchMap } from 'rxjs';
+import { catchError, finalize } from 'rxjs';
 import { ApiError, StateHistoryEntry } from '../../core/models/shelly.models';
 import { ShellyApiService } from '../../core/services/shelly-api.service';
+import { ShellyEventsService } from '../../core/services/shelly-events.service';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
 @Component({
@@ -26,6 +27,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 })
 export class HistoryComponent {
   private readonly api = inject(ShellyApiService);
+  private readonly events = inject(ShellyEventsService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly entries = signal<StateHistoryEntry[]>([]);
@@ -34,13 +36,11 @@ export class HistoryComponent {
   protected readonly errorMessage = signal<string | null>(null);
 
   constructor() {
-    interval(10_000)
-      .pipe(
-        startWith(0),
-        switchMap(() => this.api.getHistory(this.limit()).pipe(catchError(() => EMPTY))),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((entries) => this.entries.set(entries));
+    this.refresh();
+
+    this.events.state$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refresh());
   }
 
   protected refresh(): void {

@@ -8,11 +8,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository.StateHistoryEntry;
 import pl.homeautomation.persistence.RpcExchangeRepository.RpcExchange;
 import pl.homeautomation.rpc.RpcCommand;
@@ -217,6 +219,21 @@ public interface ShellyApi {
         content = @Content(schema = @Schema(implementation = ConnectionState.class)))
     @GetMapping("/ws/connection")
     ResponseEntity<ConnectionState> webSocketConnection();
+
+    @Operation(
+        summary = "Strumień zdarzeń SSE",
+        description = """
+            Otwiera strumień Server-Sent Events. Po subskrypcji wysyłany jest aktualny
+            snapshot stanu (zdarzenie `state`) i stan połączenia WebSocket (`ws`).
+            Kolejne zdarzenia: `state` po każdej ramce MQTT/WebSocket, `rpc` po
+            utworzeniu lub zakończeniu wymiany RPC oraz `ws` po zmianie połączenia.
+            Heartbeat jest wysyłany co 15 sekund.
+            """)
+    @ApiResponse(responseCode = "200", description = "Strumień zdarzeń text/event-stream",
+        content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
+            schema = @Schema(type = "string")))
+    @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    SseEmitter events();
 
     /**
      * Model błędu zwracany przez {@link RpcExceptionHandler}.
