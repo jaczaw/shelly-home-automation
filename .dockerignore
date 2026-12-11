@@ -1,0 +1,10 @@
+.git
+.gitignore
+.idea
+*.iml
+target
+frontend
+INFO
+AGENTS.md
+.env
+README.md

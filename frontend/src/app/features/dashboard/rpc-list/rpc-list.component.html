@@ -1,0 +1,74 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Ostatnie wymiany RPC</mat-card-title>
+    <mat-card-subtitle>Żądania MQTT i WebSocket zapisane w PostgreSQL</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (loading() && rpcExchanges().length === 0) {
+      <p class="py-6 text-sm text-slate-500">Ładowanie wymian RPC…</p>
+    } @else if (rpcExchanges().length === 0) {
+      <p class="py-6 text-sm text-slate-500">
+        Brak wymian RPC. Użyj przycisków sterowania powyżej.
+      </p>
+    } @else {
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full min-w-[680px] text-left text-sm">
+          <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-2 py-3">ID</th>
+              <th class="px-2 py-3">Transport</th>
+              <th class="px-2 py-3">Metoda</th>
+              <th class="px-2 py-3">Status</th>
+              <th class="px-2 py-3">Wysłano</th>
+              <th class="px-2 py-3">Zakończono</th>
+              <th class="px-2 py-3 text-right">Payload</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (exchange of rpcExchanges(); track exchange.requestId) {
+              <tr class="border-b border-slate-100 align-top">
+                <td class="px-2 py-3 font-mono text-xs text-slate-700">
+                  {{ exchange.requestId }}
+                </td>
+                <td class="px-2 py-3 text-slate-700">{{ exchange.transport }}</td>
+                <td class="px-2 py-3 font-mono text-xs text-slate-700">
+                  {{ exchange.method }}
+                </td>
+                <td class="px-2 py-3">
+                  <app-status-badge [status]="exchange.status" />
+                </td>
+                <td class="px-2 py-3 text-slate-600">
+                  {{ exchange.requestedAt | date: 'dd.MM HH:mm:ss' }}
+                </td>
+                <td class="px-2 py-3 text-slate-600">
+                  {{ exchange.completedAt ? (exchange.completedAt | date: 'dd.MM HH:mm:ss') : '—' }}
+                </td>
+                <td class="px-2 py-3">
+                  <div class="flex justify-end gap-1">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      aria-label="Pokaż payload żądania"
+                      (click)="openRequest(exchange)"
+                    >
+                      <mat-icon>upload</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      aria-label="Pokaż payload odpowiedzi"
+                      (click)="openResponse(exchange)"
+                    >
+                      <mat-icon>download</mat-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

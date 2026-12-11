@@ -1,0 +1,58 @@
+<div class="page-container space-y-6">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Dashboard</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Sterowanie przekaźnikiem Shelly Gen3 i podgląd wymian RPC.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (loading()) {
+        <mat-spinner diameter="22" />
+      }
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refreshAll()">
+        <mat-icon>refresh</mat-icon>
+        Odśwież wszystko
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="flex items-start justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      <p class="break-words">{{ errorMessage() }}</p>
+      <button mat-icon-button type="button" aria-label="Zamknij błąd" (click)="dismissError()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  }
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <app-device-status-card
+      class="lg:col-span-1"
+      [snapshot]="snapshot()"
+      [loading]="loading()"
+      [actionLoading]="actionLoading() !== null"
+      (refresh)="refreshSnapshot()"
+      (powerChange)="onPowerChange($event)"
+    />
+
+    <app-transport-panel
+      class="lg:col-span-2"
+      [actionLoading]="actionLoading()"
+      [wsConnection]="wsConnection()"
+      [lastResult]="lastResult()"
+      [lastResultTitle]="lastResultTitle()"
+      (mqttAction)="runMqtt($event)"
+      (httpAction)="runHttp($event)"
+      (wsAction)="runWebSocket($event)"
+      (refreshConnection)="refreshWsConnection()"
+    />
+  </div>
+
+  <app-rpc-list
+    [rpcExchanges]="rpcExchanges()"
+    [loading]="actionLoading() !== null"
+    (viewPayload)="openPayload($event)"
+  />
+</div>

@@ -1,0 +1,77 @@
+<mat-card class="h-full">
+  <mat-card-header>
+    <mat-card-title>Stan urządzenia</mat-card-title>
+    <mat-card-subtitle>Ostatni znany stan z MQTT lub WebSocket</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div class="rounded-xl bg-slate-50 p-4">
+        <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Dostępność</p>
+        <div class="mt-2">
+          <app-status-badge [status]="onlineStatus()" />
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-slate-50 p-4">
+        <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Przekaźnik</p>
+        <div class="mt-2">
+          <app-status-badge [status]="outputStatus()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-col gap-4 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p class="text-sm font-semibold text-slate-900">Sterowanie przekaźnikiem</p>
+        <p class="text-sm text-slate-500">
+          Przełącznik wysyła polecenie MQTT i czeka na wynik RPC.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        @if (actionLoading()) {
+          <mat-spinner diameter="22" />
+        }
+        <mat-slide-toggle
+          [checked]="snapshot()?.output ?? false"
+          [disabled]="loading() || actionLoading()"
+          (change)="onToggle($event.checked)"
+        >
+          {{ snapshot()?.output ? 'Włączony' : 'Wyłączony' }}
+        </mat-slide-toggle>
+      </div>
+    </div>
+
+    <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+      <div>
+        <dt class="text-slate-500">Ostatni topic</dt>
+        <dd class="mt-1 break-all font-mono text-xs text-slate-800">
+          {{ snapshot()?.lastTopic || '—' }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-slate-500">Ostatnia aktualizacja</dt>
+        <dd class="mt-1 text-slate-800">
+          {{ snapshot()?.lastUpdate ? (snapshot()!.lastUpdate | date: 'dd.MM.yyyy HH:mm:ss') : '—' }}
+        </dd>
+      </div>
+    </dl>
+
+    @if (snapshot()?.lastMessage) {
+      <details class="mt-4 rounded-xl bg-slate-50 p-3">
+        <summary class="cursor-pointer text-sm font-medium text-slate-700">
+          Ostatnia wiadomość
+        </summary>
+        <pre class="mt-2 overflow-auto text-xs text-slate-700">{{ snapshot()!.lastMessage }}</pre>
+      </details>
+    }
+  </mat-card-content>
+
+  <mat-card-actions align="end">
+    <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh.emit()">
+      <mat-icon>refresh</mat-icon>
+      Odśwież
+    </button>
+  </mat-card-actions>
+</mat-card>

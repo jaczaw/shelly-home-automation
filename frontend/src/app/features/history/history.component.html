@@ -1,0 +1,97 @@
+<div class="page-container space-y-6">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Historia stanów</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Wpisy zapisane w PostgreSQL na podstawie MQTT i powiadomień WebSocket.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <label class="flex items-center gap-2 text-sm text-slate-600">
+        Limit
+        <select
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+          [value]="limit()"
+          (change)="onLimitChange($event)"
+        >
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+          <option value="500">500</option>
+        </select>
+      </label>
+
+      @if (loading()) {
+        <mat-spinner diameter="22" />
+      }
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        <mat-icon>refresh</mat-icon>
+        Odśwież
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Ostatnie wpisy</mat-card-title>
+      <mat-card-subtitle>Najnowsze zmiany na początku</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (entries().length === 0 && !loading()) {
+        <p class="py-8 text-sm text-slate-500">Brak wpisów historii.</p>
+      } @else {
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[860px] text-left text-sm">
+            <thead class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-2 py-3">Czas</th>
+                <th class="px-2 py-3">Komponent</th>
+                <th class="px-2 py-3">Wyjście</th>
+                <th class="px-2 py-3">Online</th>
+                <th class="px-2 py-3">Topic</th>
+                <th class="px-2 py-3">Payload</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (entry of entries(); track entry.id) {
+                <tr class="border-b border-slate-100 align-top">
+                  <td class="whitespace-nowrap px-2 py-3 text-slate-600">
+                    {{ entry.observedAt | date: 'dd.MM.yyyy HH:mm:ss' }}
+                  </td>
+                  <td class="px-2 py-3 font-mono text-xs text-slate-700">
+                    {{ entry.component }}
+                  </td>
+                  <td class="px-2 py-3">
+                    <app-status-badge [status]="outputStatus(entry)" />
+                  </td>
+                  <td class="px-2 py-3">
+                    <app-status-badge [status]="onlineStatus(entry)" />
+                  </td>
+                  <td class="max-w-56 break-all px-2 py-3 font-mono text-xs text-slate-600">
+                    {{ entry.topic }}
+                  </td>
+                  <td class="px-2 py-3">
+                    <details>
+                      <summary class="cursor-pointer text-xs font-medium text-blue-700">
+                        Pokaż JSON
+                      </summary>
+                      <pre class="mt-2 max-w-md overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-3 text-xs text-slate-100">{{ entry.payload }}</pre>
+                    </details>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

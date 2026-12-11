@@ -1,0 +1,117 @@
+<div class="page-container space-y-6">
+  <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Diagnostyka</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Stan backendu, połączenia WebSocket i dokumentacji OpenAPI.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (loading()) {
+        <mat-spinner diameter="22" />
+      }
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh()">
+        <mat-icon>refresh</mat-icon>
+        Odśwież
+      </button>
+    </div>
+  </header>
+
+  @if (errorMessage()) {
+    <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Backend</mat-card-title>
+        <mat-card-subtitle>Spring Boot / Actuator</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
+          <div class="flex items-center gap-3">
+            <app-status-badge [status]="healthStatus()" />
+            <span class="text-sm text-slate-600">/actuator/health</span>
+          </div>
+          <span class="text-sm font-medium text-slate-800">
+            {{ health()?.status ?? 'brak danych' }}
+          </span>
+        </div>
+        <p class="mt-3 text-sm text-slate-500">
+          Ostatnie odświeżenie:
+          {{ lastRefresh() ? (lastRefresh() | date: 'dd.MM.yyyy HH:mm:ss') : '—' }}
+        </p>
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>WebSocket z Shelly</mat-card-title>
+        <mat-card-subtitle>Kanał RPC do urządzenia</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
+          <app-status-badge [status]="wsStatus()" />
+          <span class="break-all font-mono text-xs text-slate-600">
+            {{ wsConnection()?.url ?? '—' }}
+          </span>
+        </div>
+
+        @if (wsConnection()?.lastError) {
+          <p class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {{ wsConnection()!.lastError }}
+          </p>
+        } @else if (wsConnection()?.connected) {
+          <p class="mt-3 text-sm text-slate-500">Połączenie aktywne, brak zgłoszonych błędów.</p>
+        } @else {
+          <p class="mt-3 text-sm text-slate-500">
+            Połączenie nie zostało jeszcze nawiązane. Backend ponawia próby w tle.
+          </p>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="lg:col-span-2">
+      <mat-card-header>
+        <mat-card-title>OpenAPI 3</mat-card-title>
+        <mat-card-subtitle>Dokumentacja generowana przez springdoc-openapi</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Tytuł</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ openApi()?.info?.title ?? '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Wersja</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ openApi()?.info?.version ?? '—' }}
+            </p>
+          </div>
+        </div>
+
+        @if (openApi()?.info?.description) {
+          <p class="mt-4 whitespace-pre-line text-sm text-slate-600">
+            {{ openApi()!.info!.description }}
+          </p>
+        }
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <a mat-stroked-button href="/swagger-ui.html" target="_blank" rel="noopener">
+            <mat-icon>open_in_new</mat-icon>
+            Swagger UI
+          </a>
+          <a mat-stroked-button href="/v3/api-docs" target="_blank" rel="noopener">
+            <mat-icon>code</mat-icon>
+            OpenAPI JSON
+          </a>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+</div>

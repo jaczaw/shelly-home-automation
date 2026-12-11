@@ -1,0 +1,162 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Transporty sterowania</mat-card-title>
+    <mat-card-subtitle>
+      MQTT działa asynchronicznie, HTTP i WebSocket synchronicznie.
+    </mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <mat-tab-group animationDuration="200ms" class="mt-2">
+      <mat-tab label="MQTT">
+        <div class="grid gap-3 py-4 sm:grid-cols-3">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="mqttAction.emit('on')"
+          >
+            <mat-icon>power_settings_new</mat-icon>
+            Włącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="mqttAction.emit('off')"
+          >
+            <mat-icon>power_off</mat-icon>
+            Wyłącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="mqttAction.emit('status')"
+          >
+            <mat-icon>sync</mat-icon>
+            Pobierz status
+          </button>
+        </div>
+        <p class="text-sm text-slate-500">
+          Wynik polecenia jest śledzony po <code class="rounded bg-slate-100 px-1">requestId</code>
+          aż do statusu końcowego.
+        </p>
+      </mat-tab>
+
+      <mat-tab label="HTTP">
+        <div class="grid gap-3 py-4 sm:grid-cols-3">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="httpAction.emit('on')"
+          >
+            <mat-icon>power_settings_new</mat-icon>
+            Włącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="httpAction.emit('off')"
+          >
+            <mat-icon>power_off</mat-icon>
+            Wyłącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="httpAction.emit('status')"
+          >
+            <mat-icon>sync</mat-icon>
+            Pobierz status
+          </button>
+        </div>
+        <p class="text-sm text-slate-500">
+          Wywołanie synchroniczne do <code class="rounded bg-slate-100 px-1">/rpc</code>
+          urządzenia. Odpowiedź jest surowym JSON-em Shelly.
+        </p>
+      </mat-tab>
+
+      <mat-tab label="WebSocket">
+        <div class="mt-4 flex flex-col gap-4 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-3">
+            <app-status-badge [status]="wsStatus()" />
+            <div>
+              <p class="text-sm font-medium text-slate-800">Kanał WebSocket</p>
+              <p class="break-all font-mono text-xs text-slate-500">
+                {{ wsConnection()?.url || '—' }}
+              </p>
+            </div>
+          </div>
+          <button mat-stroked-button type="button" (click)="refreshConnection.emit()">
+            <mat-icon>refresh</mat-icon>
+            Odśwież stan
+          </button>
+        </div>
+
+        @if (wsConnection()?.lastError) {
+          <p class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {{ wsConnection()!.lastError }}
+          </p>
+        } @else if (wsConnection() && !wsConnection()!.connected) {
+          <p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            Połączenie nie zostało jeszcze nawiązane. Backend ponawia próby w tle.
+          </p>
+        }
+
+        <div class="grid gap-3 py-4 sm:grid-cols-3">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="wsAction.emit('on')"
+          >
+            <mat-icon>power_settings_new</mat-icon>
+            Włącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="wsAction.emit('off')"
+          >
+            <mat-icon>power_off</mat-icon>
+            Wyłącz
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isAnyBusy()"
+            (click)="wsAction.emit('status')"
+          >
+            <mat-icon>sync</mat-icon>
+            Pobierz status
+          </button>
+        </div>
+        <p class="text-sm text-slate-500">
+          Endpointy WebSocket blokują do odpowiedzi urządzenia lub timeoutu RPC.
+        </p>
+      </mat-tab>
+    </mat-tab-group>
+
+    <div class="mt-4 flex items-center gap-3">
+      @if (isAnyBusy()) {
+        <mat-spinner diameter="20" />
+        <span class="text-sm text-slate-500">Trwa komunikacja z urządzeniem…</span>
+      }
+    </div>
+
+    @if (lastResult()) {
+      <details class="mt-4 rounded-xl bg-slate-900 p-4 text-slate-100" open>
+        <summary class="cursor-pointer text-sm font-medium">{{ lastResultTitle() }}</summary>
+        <pre class="mt-2 max-h-72 overflow-auto text-xs">{{ lastResult() }}</pre>
+      </details>
+    }
+  </mat-card-content>
+</mat-card>

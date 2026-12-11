@@ -1,0 +1,45 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./app/**/*.{html,ts}";
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* Wspólny kontener treści dla widoków aplikacji. */
+.page-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .page-container {
+    padding: 1rem;
+  }
+}
+
+.snackbar-success .mdc-snackbar__surface {
+  background: #166534;
+}
+
+.snackbar-error .mdc-snackbar__surface {
+  background: #991b1b;
+}
+
+.snackbar-info .mdc-snackbar__surface {
+  background: #1e3a8a;
+}
+
+.snackbar-success .mat-mdc-snack-bar-label,
+.snackbar-error .mat-mdc-snack-bar-label,
+.snackbar-info .mat-mdc-snack-bar-label {
+  color: #fff;
+}
