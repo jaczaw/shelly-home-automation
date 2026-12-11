@@ -47,6 +47,33 @@ public class DeviceStateHistoryRepository {
             .list();
     }
 
+    public List<AvailabilityEvent> findAvailabilityEvents(String deviceId, Instant from, Instant to) {
+        return jdbcClient.sql("""
+            SELECT observed_at, online
+            FROM device_state_history
+            WHERE device_id = :deviceId
+              AND online IS NOT NULL
+              AND observed_at <= :to
+              AND (observed_at >= :from OR observed_at = (
+                  SELECT MAX(previous.observed_at)
+                  FROM device_state_history previous
+                  WHERE previous.device_id = :deviceId
+                    AND previous.online IS NOT NULL
+                    AND previous.observed_at < :from
+              ))
+            ORDER BY observed_at ASC, id ASC
+            """)
+            .param("deviceId", deviceId)
+            .param("from", Timestamp.from(from))
+            .param("to", Timestamp.from(to))
+            .query((rs, rowNum) -> new AvailabilityEvent(
+                rs.getTimestamp("observed_at").toInstant(),
+                (Boolean) rs.getObject("online")))
+            .list();
+    }
+
+    public record AvailabilityEvent(Instant observedAt, Boolean online) {}
+
     @Schema(name = "StateHistoryEntry", description = "Wpis historii stanu urządzenia")
     public record StateHistoryEntry(
         @Schema(description = "Identyfikator wpisu", example = "42") long id,

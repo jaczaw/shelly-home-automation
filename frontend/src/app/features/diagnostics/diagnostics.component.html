@@ -78,6 +78,57 @@
       </mat-card-content>
     </mat-card>
 
+    <mat-card>
+      <mat-card-header>
+        <mat-card-title>Dostępność Shelly</mat-card-title>
+        <mat-card-subtitle>Na podstawie historii stanów online</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="mt-4 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-slate-500">Czas online</p>
+            <p class="mt-1 text-2xl font-semibold text-slate-900">
+              {{ availabilityPercentage() }}
+            </p>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-slate-600">
+            Zakres
+            <select
+              class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800"
+              [value]="availabilityRange()"
+              (change)="selectAvailabilityRange($event)"
+            >
+              <option value="24h">24 godziny</option>
+              <option value="7d">7 dni</option>
+            </select>
+          </label>
+        </div>
+        <p class="mt-3 text-sm text-slate-500">
+          Ostatni stan:
+          {{ availability()?.currentOnline === true ? 'online' :
+             availability()?.currentOnline === false ? 'offline' : 'brak danych' }}.
+          Przerw:
+          {{ availability()?.outages?.length ?? 0 }}.
+        </p>
+        @if (availability()?.currentOnline === false) {
+          <p class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            Shelly jest obecnie offline.
+          </p>
+        }
+        @if (availability()?.outages?.length) {
+          <div class="mt-3 max-h-32 overflow-auto text-xs text-slate-600">
+            @for (outage of availability()!.outages; track outage.from) {
+              <p class="border-b border-slate-100 py-1">
+                {{ outage.from | date: 'dd.MM HH:mm' }} —
+                {{ outage.to | date: 'dd.MM HH:mm' }}
+                ({{ outage.durationSeconds }} s)
+              </p>
+            }
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+
     <mat-card class="lg:col-span-2">
       <mat-card-header>
         <mat-card-title>OpenAPI 3</mat-card-title>

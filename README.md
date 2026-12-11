@@ -322,6 +322,12 @@ Historia stanów z PostgreSQL:
 curl "http://localhost:8080/api/shelly/history?limit=100"
 ```
 
+Dostępność urządzenia na podstawie komunikatów online:
+```bash
+curl "http://localhost:8080/api/shelly/availability?range=24h"
+curl "http://localhost:8080/api/shelly/availability?range=7d"
+```
+
 Strumień zdarzeń na żywo dla panelu WWW (SSE):
 ```bash
 curl -N http://localhost:8080/api/shelly/events

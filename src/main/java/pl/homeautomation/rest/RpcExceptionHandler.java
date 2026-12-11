@@ -24,6 +24,12 @@ public class RpcExceptionHandler {
             .body(Map.of("status", ex.status(), "error", message(ex)));
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException ex) {
+        return ResponseEntity.badRequest()
+            .body(Map.of("status", "BAD_REQUEST", "error", message(ex)));
+    }
+
     private static String message(RuntimeException ex) {
         return ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
     }

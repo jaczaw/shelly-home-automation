@@ -55,6 +55,21 @@ export interface StateHistoryEntry {
   observedAt: string;
 }
 
+export interface ShellyOutage {
+  from: string;
+  to: string;
+  durationSeconds: number;
+}
+
+export interface ShellyAvailability {
+  range: string;
+  from: string;
+  to: string;
+  onlinePercentage: number;
+  currentOnline: boolean | null;
+  outages: ShellyOutage[];
+}
+
 export interface WebSocketConnectionState {
   connected: boolean;
   url: string;

@@ -7,6 +7,7 @@ import {
   RpcCommand,
   RpcExchange,
   RpcResult,
+  ShellyAvailability,
   ShellySnapshot,
   StateHistoryEntry,
   WebSocketConnectionState,
@@ -40,6 +41,12 @@ export class ShellyApiService {
   getHistory(limit = 100): Observable<StateHistoryEntry[]> {
     return this.http.get<StateHistoryEntry[]>(`${this.baseUrl}/history`, {
       params: { limit },
+    });
+  }
+
+  getAvailability(range = '24h'): Observable<ShellyAvailability> {
+    return this.http.get<ShellyAvailability>(`${this.baseUrl}/availability`, {
+      params: { range },
     });
   }
 

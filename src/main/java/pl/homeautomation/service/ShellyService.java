@@ -21,6 +21,7 @@ public class ShellyService {
     private final ShellyRestClient restClient;
     private final ShellyStateService stateService;
     private final DeviceStateHistoryRepository history;
+    private final ShellyAvailabilityService availabilityService;
     private final String deviceId;
 
     public ShellyService(ShellyMqttPublisher mqttPublisher,
@@ -28,6 +29,7 @@ public class ShellyService {
                          ShellyWebSocketRpcService webSocketRpcService,
                          ShellyRestClient restClient, ShellyStateService stateService,
                          DeviceStateHistoryRepository history,
+                         ShellyAvailabilityService availabilityService,
                          ShellyProperties shelly) {
         this.mqttPublisher = mqttPublisher;
         this.rpcCorrelation = rpcCorrelation;
@@ -35,6 +37,7 @@ public class ShellyService {
         this.restClient = restClient;
         this.stateService = stateService;
         this.history = history;
+        this.availabilityService = availabilityService;
         this.deviceId = shelly.deviceId();
     }
 
@@ -44,6 +47,9 @@ public class ShellyService {
     public RpcExchange rpcExchange(long requestId) { return rpcCorrelation.find(requestId); }
     public List<DeviceStateHistoryRepository.StateHistoryEntry> history(int limit) {
         return history.findRecent(deviceId, limit);
+    }
+    public ShellyAvailabilityService.Availability availability(String range) {
+        return availabilityService.availability(range);
     }
     public ShellyStateService.ShellySnapshot snapshot() { return stateService.snapshot(); }
     public String turnOnViaHttp() { return restClient.setSwitch(true); }

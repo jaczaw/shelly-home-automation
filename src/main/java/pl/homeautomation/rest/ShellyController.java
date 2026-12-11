@@ -12,6 +12,7 @@ import pl.homeautomation.rpc.RpcCommand;
 import pl.homeautomation.rpc.RpcResult;
 import pl.homeautomation.service.ShellyService;
 import pl.homeautomation.service.ShellyStateService.ShellySnapshot;
+import pl.homeautomation.service.ShellyAvailabilityService.Availability;
 import pl.homeautomation.websocket.ShellyWebSocketTransport.ConnectionState;
 
 import java.util.List;
@@ -50,6 +51,11 @@ public class ShellyController implements ShellyApi {
     @Override
     public ResponseEntity<List<StateHistoryEntry>> history(int limit) {
         return ResponseEntity.ok(service.history(limit));
+    }
+
+    @Override
+    public ResponseEntity<Availability> availability(String range) {
+        return ResponseEntity.ok(service.availability(range));
     }
 
     @Override

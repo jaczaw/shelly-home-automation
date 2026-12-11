@@ -9,6 +9,7 @@ import { catchError, finalize, forkJoin, interval, of, switchMap } from 'rxjs';
 import {
   HealthResponse,
   OpenApiInfoResponse,
+  ShellyAvailability,
 } from '../../core/models/shelly.models';
 import { ShellyApiService } from '../../core/services/shelly-api.service';
 import { ShellyEventsService } from '../../core/services/shelly-events.service';
@@ -37,6 +38,8 @@ export class DiagnosticsComponent {
   protected readonly wsConnection = this.events.webSocketState;
   protected readonly liveConnected = this.events.connected;
   protected readonly openApi = signal<OpenApiInfoResponse | null>(null);
+  protected readonly availabilityRange = signal<'24h' | '7d'>('24h');
+  protected readonly availability = signal<ShellyAvailability | null>(null);
   protected readonly loading = signal(false);
   protected readonly lastRefresh = signal<Date | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
@@ -50,11 +53,15 @@ export class DiagnosticsComponent {
           forkJoin({
             health: this.api.getHealth().pipe(catchError(() => of(null))),
             openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
+            availability: this.api.getAvailability(this.availabilityRange()).pipe(catchError(() => of(null))),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((result) => this.applyHealth(result.health, result.openApi));
+      .subscribe((result) => {
+        this.applyHealth(result.health, result.openApi);
+        this.availability.set(result.availability);
+      });
   }
 
   protected refresh(): void {
@@ -64,12 +71,16 @@ export class DiagnosticsComponent {
     forkJoin({
       health: this.api.getHealth().pipe(catchError(() => of(null))),
       openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
+      availability: this.api.getAvailability(this.availabilityRange()).pipe(catchError(() => of(null))),
     })
       .pipe(
         finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((result) => this.applyHealth(result.health, result.openApi));
+      .subscribe((result) => {
+        this.applyHealth(result.health, result.openApi);
+        this.availability.set(result.availability);
+      });
   }
 
   protected healthStatus(): string {
@@ -82,6 +93,17 @@ export class DiagnosticsComponent {
 
   protected sseStatus(): string {
     return this.liveConnected() ? 'ONLINE' : 'OFFLINE';
+  }
+
+  protected selectAvailabilityRange(event: Event): void {
+    const range = (event.target as HTMLSelectElement).value as '24h' | '7d';
+    this.availabilityRange.set(range);
+    this.refresh();
+  }
+
+  protected availabilityPercentage(): string {
+    const percentage = this.availability()?.onlinePercentage;
+    return percentage === undefined ? '—' : `${percentage.toFixed(2)}%`;
   }
 
   private applyHealth(

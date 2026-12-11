@@ -20,6 +20,7 @@ import pl.homeautomation.persistence.RpcExchangeRepository.RpcExchange;
 import pl.homeautomation.rpc.RpcCommand;
 import pl.homeautomation.rpc.RpcResult;
 import pl.homeautomation.service.ShellyStateService.ShellySnapshot;
+import pl.homeautomation.service.ShellyAvailabilityService.Availability;
 import pl.homeautomation.websocket.ShellyWebSocketTransport.ConnectionState;
 
 import java.util.List;
@@ -119,6 +120,16 @@ public interface ShellyApi {
     ResponseEntity<List<StateHistoryEntry>> history(
         @Parameter(description = "Maksymalna liczba wpisów (1-1000)", example = "100")
         @RequestParam(defaultValue = "100") int limit);
+
+    @Operation(
+        summary = "Pobierz dostępność urządzenia",
+        description = "Oblicza procent czasu online i okresy niedostępności na podstawie historii MQTT.")
+    @ApiResponse(responseCode = "200", description = "Dostępność urządzenia",
+        content = @Content(schema = @Schema(implementation = Availability.class)))
+    @GetMapping("/availability")
+    ResponseEntity<Availability> availability(
+        @Parameter(description = "Zakres analizy: 24h albo 7d", example = "24h")
+        @RequestParam(defaultValue = "24h") String range);
 
     @Operation(
         summary = "Włącz przekaźnik przez HTTP RPC",
