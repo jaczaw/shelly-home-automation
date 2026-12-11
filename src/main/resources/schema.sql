@@ -13,6 +13,7 @@ CREATE INDEX IF NOT EXISTS idx_device_state_history_device_time
 
 CREATE TABLE IF NOT EXISTS rpc_exchange (
     request_id BIGINT PRIMARY KEY,
+    transport VARCHAR(16) NOT NULL DEFAULT 'MQTT',
     device_id VARCHAR(128) NOT NULL,
     method VARCHAR(128) NOT NULL,
     request_payload TEXT NOT NULL,
@@ -22,5 +23,7 @@ CREATE TABLE IF NOT EXISTS rpc_exchange (
     requested_at TIMESTAMPTZ NOT NULL,
     completed_at TIMESTAMPTZ
 );
+ALTER TABLE rpc_exchange
+    ADD COLUMN IF NOT EXISTS transport VARCHAR(16) NOT NULL DEFAULT 'MQTT';
 CREATE INDEX IF NOT EXISTS idx_rpc_exchange_requested_at
     ON rpc_exchange (requested_at DESC);

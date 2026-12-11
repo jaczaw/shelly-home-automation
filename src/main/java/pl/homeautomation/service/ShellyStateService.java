@@ -1,5 +1,6 @@
 package pl.homeautomation.service;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.stereotype.Service;
 import pl.homeautomation.config.ShellyProperties;
 import pl.homeautomation.persistence.DeviceStateHistoryRepository;
@@ -27,7 +28,15 @@ public class ShellyStateService {
         this.deviceId = shelly.deviceId();
     }
 
-    public void acceptMqttMessage(String topic, String payload, String rpcResponseTopic) {
+    public void acceptMqttMessage(String topic, String payload) {
+        acceptMessage(topic, payload);
+    }
+
+    public void acceptWebSocketMessage(String payload) {
+        acceptMessage("websocket", payload);
+    }
+
+    private void acceptMessage(String topic, String payload) {
         Instant now = Instant.now();
         lastMessage.set(payload);
         lastTopic.set(topic);
@@ -60,6 +69,12 @@ public class ShellyStateService {
                                   lastMessage.get(), lastUpdate.get());
     }
 
-    public record ShellySnapshot(Boolean output, Boolean online, String lastTopic,
-                                 String lastMessage, Instant lastUpdate) {}
+    @Schema(name = "ShellySnapshot", description = "Ostatni znany stan urządzenia z pamięci aplikacji")
+    public record ShellySnapshot(
+        @Schema(description = "Stan wyjścia przekaźnika, jeśli znany") Boolean output,
+        @Schema(description = "Dostępność urządzenia w MQTT, jeśli znana") Boolean online,
+        @Schema(description = "Topic ostatniej wiadomości lub `websocket`") String lastTopic,
+        @Schema(description = "Payload ostatniej wiadomości") String lastMessage,
+        @Schema(description = "Czas ostatniej aktualizacji", example = "2026-12-11T10:15:30Z")
+        Instant lastUpdate) {}
 }

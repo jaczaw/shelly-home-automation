@@ -25,6 +25,6 @@ public class ShellyMqttMessageHandler {
         String body = payload instanceof byte[] bytes
             ? new String(bytes, StandardCharsets.UTF_8) : String.valueOf(payload);
         if (responseTopic.equals(topic)) rpcService.acceptResponse(body);
-        else stateService.acceptMqttMessage(topic, body, responseTopic);
+        else stateService.acceptMqttMessage(topic, body);
     }
 }

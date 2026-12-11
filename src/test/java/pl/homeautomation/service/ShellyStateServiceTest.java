@@ -9,13 +9,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class ShellyStateServiceTest {
+    private final ShellyProperties properties = new ShellyProperties(
+        "shelly-test", "shelly-test", 0, "http://localhost", "ws://localhost/rpc");
+
     @Test
     void shouldExtractOutputAndPersistHistory() {
         var repository = mock(DeviceStateHistoryRepository.class);
-        var service = new ShellyStateService(repository, new ObjectMapper(),
-            new ShellyProperties("shelly-test", "shelly-test", 0, "http://localhost"));
+        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
         service.acceptMqttMessage("shelly-test/status/switch:0",
-            "{\"id\":0,\"output\":true}", "java-home-automation/rpc");
+            "{\"id\":0,\"output\":true}");
         assertThat(service.snapshot().output()).isTrue();
         verify(repository).append(eq("shelly-test"), eq("switch:0"), eq(true), isNull(),
             eq("shelly-test/status/switch:0"), eq("{\"id\":0,\"output\":true}"), any());
@@ -24,11 +26,26 @@ class ShellyStateServiceTest {
     @Test
     void shouldPersistOnlineState() {
         var repository = mock(DeviceStateHistoryRepository.class);
-        var service = new ShellyStateService(repository, new ObjectMapper(),
-            new ShellyProperties("shelly-test", "shelly-test", 0, "http://localhost"));
-        service.acceptMqttMessage("shelly-test/online", "true", "java-home-automation/rpc");
+        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
+        service.acceptMqttMessage("shelly-test/online", "true");
         assertThat(service.snapshot().online()).isTrue();
         verify(repository).append(eq("shelly-test"), eq("device"), isNull(), eq(true),
             eq("shelly-test/online"), eq("true"), any());
+    }
+
+    @Test
+    void shouldExtractOutputFromWebSocketNotification() {
+        var repository = mock(DeviceStateHistoryRepository.class);
+        var service = new ShellyStateService(repository, new ObjectMapper(), properties);
+        String payload = """
+            {"src":"shelly-test","method":"NotifyStatus","params":{"switch:0":{"id":0,"output":true}}}
+            """.trim();
+
+        service.acceptWebSocketMessage(payload);
+
+        assertThat(service.snapshot().output()).isTrue();
+        assertThat(service.snapshot().lastTopic()).isEqualTo("websocket");
+        verify(repository).append(eq("shelly-test"), eq("switch"), eq(true), isNull(),
+            eq("websocket"), eq(payload), any());
     }
 }

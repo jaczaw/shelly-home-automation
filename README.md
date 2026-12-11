@@ -5,8 +5,10 @@ Przykładowy projekt: **Java 25 + Spring Boot 4.2.0 + Spring Integration 7.2.0 +
 Projekt demonstruje:
 - sterowanie Shelly przez MQTT RPC;
 - odbieranie odpowiedzi RPC z korelacją `requestId`, timeoutem i zapisem wyniku;
+- sterowanie Shelly przez lokalny WebSocket RPC (`ws://<ip>/rpc`);
 - trwałą historię zmian stanu urządzenia w PostgreSQL;
 - REST API aplikacji Spring Boot;
+- dokumentację OpenAPI 3 i interfejs Swagger UI;
 - bezpośrednie sterowanie Shelly przez HTTP RPC;
 - rozdzielenie kanału transportowego od logiki aplikacji.
 
@@ -26,19 +28,112 @@ docker compose version
 
 ## 2. Konfiguracja Shelly
 
-W interfejsie WWW Shelly:
+### 2.1. Adres i identyfikator urządzenia
 
-1. Otwórz ustawienia MQTT.
-2. Włącz MQTT.
-3. Ustaw adres brokera, np. `192.168.1.20` (adres komputera/serwera, na którym działa Docker), port `1883`.
-4. Włącz `Enable RPC`.
-5. Upewnij się, że `RPC status notifications` (`rpc_ntf`) jest włączone.
-6. Opcjonalnie włącz `Generic status update` (`status_ntf`), jeśli chcesz otrzymywać pełny status na `status/switch:0`.
-7. Zapisz ustawienia i zrestartuj urządzenie, jeśli Shelly tego wymaga.
+1. Podłącz Shelly do tej samej sieci co komputer z aplikacją.
+2. W routerze ustaw stały adres IP lub rezerwację DHCP dla Shelly, np. `192.168.1.50`.
+3. Otwórz panel WWW urządzenia pod `http://192.168.1.50`.
+4. Odczytaj `id` urządzenia z **Settings → Device Information** lub przez RPC:
+   ```bash
+   curl http://192.168.1.50/rpc/Shelly.GetDeviceInfo
+   ```
+   Przykładowe `id`: `shelly1mini-a1b2c3d4e5f6`.
 
-Domyślny topic prefix Shelly to jego Device ID. Jeśli ustawiono własny `topic_prefix`, ustaw identyczną wartość w `SHELLY_TOPIC_PREFIX`.
+Jeśli firmware urządzenia wymusza HTTPS, użyj `https://` i opcji `-k` tylko
+do testów z certyfikatem self-signed:
+```bash
+curl -k https://192.168.1.50/rpc/Shelly.GetDeviceInfo
+```
 
-Identyfikator urządzenia znajdziesz w Device Information. Dla Shelly 1 Mini Gen3 przełącznik ma zwykle komponent `switch:0`, ale konfiguracja pozwala zmienić `SHELLY_SWITCH_ID`.
+### 2.2. Konfiguracja MQTT
+
+W panelu WWW Shelly otwórz **Settings → Connectivity → MQTT** i ustaw:
+
+1. Włącz **MQTT**.
+2. **Server**: adres komputera/serwera z Mosquitto w sieci LAN, np.
+   `192.168.1.20`. Nie wpisuj `localhost` — dla Shelly oznaczałoby to samo
+   urządzenie.
+3. **Port**: `1883`.
+4. Nie włączaj uwierzytelniania MQTT — dołączony Mosquitto działa anonimowo
+   wyłącznie do testów lokalnych.
+5. Włącz **Enable RPC**.
+6. Włącz **RPC status notifications** (`rpc_ntf`).
+7. Opcjonalnie włącz **Generic status update** (`status_ntf`), jeśli chcesz
+   otrzymywać pełny status na `<topic-prefix>/status/switch:0`.
+8. Zapisz ustawienia i zrestartuj urządzenie, jeśli Shelly tego wymaga.
+
+Domyślny **topic prefix** Shelly to jego Device ID. Jeśli w panelu ustawiono
+własny prefiks, wprowadź identyczną wartość w `SHELLY_TOPIC_PREFIX`.
+
+### 2.3. Konfiguracja WebSocket
+
+WebSocket RPC jest dostępny domyślnie pod:
+
+```text
+ws://192.168.1.50/rpc
+```
+
+Nie ma osobnego przełącznika „Enable WebSocket” dla kanału inbound — wystarczy,
+że urządzenie jest osiągalne z komputera z aplikacją. Nie myl tego z opcją
+**Outbound WebSocket**, która służy do łączenia się Shelly z zewnętrznym
+serwerem. Aplikacja sama otwiera połączenie do Shelly, więc nie trzeba
+wystawiać żadnego portu na komputerze.
+
+- Dla zwykłego HTTP używaj `ws://`.
+- Przy HTTPS na Shelly użyj `wss://`; certyfikat self-signed wymaga wtedy
+  zaufania w kliencie HTTP.
+- Jeśli na urządzeniu włączono hasło, Shelly wymaga Digest Authentication
+  również dla WebSocketu. Obecne demo nie obsługuje Digest, więc do testów
+  w zaufanej sieci wyłącz hasło albo rozszerz klienta o Digest. Nie wyłączaj
+  zabezpieczeń w sieci, której nie ufasz.
+
+### 2.4. Weryfikacja połączeń
+
+Sprawdź HTTP RPC:
+```bash
+curl -X POST http://192.168.1.50/rpc \
+  -H 'Content-Type: application/json' \
+  -d '{"id":1,"method":"Switch.GetStatus","params":{"id":0}}'
+```
+
+Sprawdź MQTT (z hosta, na którym działa Mosquitto). W pierwszym terminalu
+nasłuchuj odpowiedzi na topicu `test/rpc`:
+```bash
+mosquitto_sub -h 192.168.1.20 -t 'test/rpc' -v
+```
+
+W drugim terminalu wyślij polecenie do urządzenia:
+```bash
+mosquitto_pub -h 192.168.1.20 -t '<device-id>/rpc' \
+  -m '{"id":1,"src":"test","method":"Switch.GetStatus","params":{"id":0}}'
+```
+
+Odpowiedź powinna pojawić się w pierwszym terminalu na topicu `test/rpc`.
+Powiadomienia o stanie można podejrzeć osobno:
+```bash
+mosquitto_sub -h 192.168.1.20 -t '<device-id>/events/rpc' -v
+```
+
+Sprawdź WebSocket, jeśli masz `websocat`:
+```bash
+websocat ws://192.168.1.50/rpc
+{"id":1,"src":"test","method":"Switch.GetStatus","params":{"id":0}}
+```
+
+### 2.5. Mapowanie na zmienne aplikacji
+
+| Ustawienie Shelly | Zmienna aplikacji |
+| --- | --- |
+| `id` z Device Information | `SHELLY_DEVICE_ID` |
+| topic prefix z ustawień MQTT | `SHELLY_TOPIC_PREFIX` |
+| numer przekaźnika, zwykle `0` (`switch:0`) | `SHELLY_SWITCH_ID` |
+| adres IP urządzenia | `SHELLY_HTTP_BASE_URL` |
+| endpoint WebSocket RPC | `SHELLY_WEBSOCKET_URL` |
+| adres hosta z Mosquitto | `MQTT_HOST` |
+
+Dla Shelly 1 Mini Gen3 przełącznik ma zwykle komponent `switch:0`, ale
+konfiguracja pozwala zmienić `SHELLY_SWITCH_ID` np. dla urządzeń z wieloma
+przekaźnikami.
 
 ## 3. Konfiguracja zmiennych `.env`
 
@@ -79,6 +174,7 @@ Linux/macOS:
 export SHELLY_DEVICE_ID="shelly1mini-XXXXXXXXXXXX"
 export SHELLY_TOPIC_PREFIX="$SHELLY_DEVICE_ID"
 export SHELLY_HTTP_BASE_URL="http://192.168.1.51"
+export SHELLY_WEBSOCKET_URL="ws://192.168.1.51/rpc"
 export MQTT_HOST="192.168.1.20"
 export MQTT_PORT="1883"
 ```
@@ -88,20 +184,25 @@ Windows PowerShell:
 $env:SHELLY_DEVICE_ID = "shelly1mini-XXXXXXXXXXXX"
 $env:SHELLY_TOPIC_PREFIX = $env:SHELLY_DEVICE_ID
 $env:SHELLY_HTTP_BASE_URL = "http://192.168.1.51"
+$env:SHELLY_WEBSOCKET_URL = "ws://192.168.1.51/rpc"
 $env:MQTT_HOST = "192.168.1.20"
 $env:MQTT_PORT = "1883"
 ```
 
 - `MQTT_HOST` to adres hosta, na którym działa Mosquitto.
 - `SHELLY_HTTP_BASE_URL` to adres IP urządzenia Shelly.
+- `SHELLY_WEBSOCKET_URL` to opcjonalny adres WebSocket RPC, np. `ws://192.168.1.51/rpc`.
+  Jeśli go pominiesz, zostanie wyliczony z `SHELLY_HTTP_BASE_URL`
+  (`http` → `ws`, `https` → `wss`) i uzupełniony o `/rpc`.
 - `SHELLY_DEVICE_ID` to identyfikator Shelly.
 - `SHELLY_TOPIC_PREFIX` to prefiks MQTT urządzenia (domyślnie Device ID).
 
-Uwaga: demonstracyjny klient HTTP używa lokalnego RPC bez uwierzytelniania.
-Shelly stosuje HTTP Digest Authentication, a nie zwykłe Basic Authentication.
-Jeśli włączysz ochronę hasłem urządzenia, przed użyciem endpointów `/api/shelly/rest/*`
-dodaj obsługę Digest (np. przez klienta Apache HttpComponents skonfigurowanego
-w `RestClient`). Nie wyłączaj uwierzytelniania w sieci, której nie ufasz.
+Uwaga: demonstracyjne klienty HTTP i WebSocket używają lokalnego RPC bez
+uwierzytelniania. Shelly stosuje HTTP Digest Authentication (SHA-256), a nie
+zwykłe Basic Authentication, również dla kanału WebSocket. Jeśli włączysz
+ochronę hasłem urządzenia, przed użyciem endpointów `/api/shelly/rest/*` lub
+`/api/shelly/ws/*` dodaj obsługę Digest. Nie wyłączaj uwierzytelniania w sieci,
+której nie ufasz.
 
 ## 6. Uruchomienie aplikacji
 
@@ -129,7 +230,7 @@ Zażądanie statusu przez MQTT:
 curl -X POST http://localhost:8080/api/shelly/status/request
 ```
 
-Ostatni odebrany stan MQTT:
+Ostatni odebrany stan (MQTT/WebSocket):
 ```bash
 curl http://localhost:8080/api/shelly/status
 ```
@@ -144,8 +245,9 @@ lub `/status/request`):
 ```bash
 curl http://localhost:8080/api/shelly/rpc/1764700000000001
 ```
-Status wpisu RPC: `PENDING`, `COMPLETED`, `ERROR`, `TIMEOUT` lub `PUBLISH_FAILED`.
-Domyślny timeout odpowiedzi to 8 sekund; zmień go przez `SHELLY_RPC_TIMEOUT`.
+Status wpisu RPC: `PENDING`, `COMPLETED`, `ERROR`, `TIMEOUT`,
+`PUBLISH_FAILED` (MQTT) lub `SEND_FAILED` (WebSocket). Domyślny timeout
+odpowiedzi to 8 sekund; zmień go przez `SHELLY_RPC_TIMEOUT`.
 
 Sterowanie bezpośrednio przez HTTP RPC Shelly:
 ```bash
@@ -154,10 +256,48 @@ curl -X POST http://localhost:8080/api/shelly/rest/off
 curl http://localhost:8080/api/shelly/rest/status
 ```
 
+Sterowanie przez lokalny WebSocket Shelly:
+```bash
+curl -X POST http://localhost:8080/api/shelly/ws/on
+curl -X POST http://localhost:8080/api/shelly/ws/off
+curl -X POST http://localhost:8080/api/shelly/ws/status
+curl http://localhost:8080/api/shelly/ws/connection
+```
+
+Endpointy `/ws/on`, `/ws/off` i `/ws/status` czekają na odpowiedź Shelly
+(maksymalnie `SHELLY_RPC_TIMEOUT`). Zwracają `RpcResult` z polami
+`requestId`, `status`, `response`, `error`, `completedAt`:
+- `200` — odpowiedź odebrana (`COMPLETED`),
+- `502` — Shelly zwrócił błąd RPC (`ERROR`),
+- `504` — przekroczono timeout (`TIMEOUT`),
+- `503` — brak połączenia lub błąd wysyłki (`SEND_FAILED`).
+
+Każda wymiana jest też zapisana w `rpc_exchange` i dostępna przez
+`GET /api/shelly/rpc/{requestId}`. `GET /api/shelly/ws/connection` pokazuje
+stan połączenia, adres URL i ostatni błąd.
+
 Kontrola zdrowia aplikacji:
 ```bash
 curl http://localhost:8080/actuator/health
 ```
+
+### 7.1. Dokumentacja OpenAPI 3 i Swagger UI
+
+Projekt używa `springdoc-openapi-starter-webmvc-ui` 3.2.1, zgodnego ze
+Spring Boot 4.2 i Jacksonem 3. Dokumentacja generowana jest z adnotacji
+OpenAPI 3 umieszczonych w interfejsie `pl.homeautomation.rest.ShellyApi`,
+który implementuje `ShellyController`.
+
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Dokument JSON OpenAPI 3: `http://localhost:8080/v3/api-docs`
+- Dokument YAML: `http://localhost:8080/v3/api-docs.yaml`
+
+Interfejs `ShellyApi` zawiera mapowania endpointów oraz opisy operacji,
+parametrów, modeli i kodów odpowiedzi. `ShellyController` pozostaje cienką
+warstwą delegującą do `ShellyService`, bez duplikowania adnotacji dokumentacji.
+
+Aby odświeżyć dokument po zmianie API, wystarczy zrestartować aplikację.
+Testy `mvn test` nie wymagają uruchomionego Swagger UI.
 
 ## 8. Ważne informacje o protokole Shelly
 
@@ -174,29 +314,40 @@ Wysłanie wiadomości MQTT z QoS 1 oznacza dostarczenie co najmniej raz, a nie g
 
 Endpoint MQTT `/on` i `/off` zwraca HTTP 202 po opublikowaniu polecenia do brokera. To nie jest równoznaczne z potwierdzeniem wykonania polecenia przez Shelly. Odpowiedzi RPC są odbierane na `<client-id>/rpc` i korelowane po `id` z żądaniem. Wynik odczytasz przez `GET /api/shelly/rpc/{requestId}`. Powiadomienia o zmianie stanu są odbierane na `<topic-prefix>/events/rpc` (i opcjonalnie `status/switch:0`).
 
+Kanał WebSocket działa pod `ws://<ip-shelly>/rpc` (lub `wss://` przy HTTPS).
+Aplikacja wysyła ramki z `src` równym `MQTT_CLIENT_ID`, koreluje odpowiedzi po
+`id` i po połączeniu wysyła początkowy `Switch.GetStatus`, aby urządzenie
+zaczęło przysyłać powiadomienia. Ramki `NotifyStatus`/`NotifyEvent` aktualizują
+`GET /api/shelly/status` i trafiają do historii z topicem `websocket`. Klient
+utrzymuje jedno połączenie i ponawia je po zerwaniu.
+
 ## 9. PostgreSQL i trwałość danych
 
 Compose uruchamia PostgreSQL 17 z wolumenem `postgres-data`. Schemat tabel
 `device_state_history` i `rpc_exchange` jest inicjalizowany przez `schema.sql`.
 Historia stanów przechowuje identyfikator urządzenia, komponent, `output`,
-`online`, topic MQTT, surowy payload i czas odebrania. Tabela `rpc_exchange`
-przechowuje żądania i odpowiedzi RPC, status, błąd oraz znaczniki czasu.
+`online`, topic źródłowy (MQTT lub `websocket`), surowy payload i czas odebrania.
+Tabela `rpc_exchange` przechowuje żądania i odpowiedzi RPC, transport
+(`MQTT`/`WEBSOCKET`), status, błąd oraz znaczniki czasu.
 Dane pozostają po restarcie kontenerów dzięki wolumenowi Docker. Usunięcie
 wolumenu `postgres-data` usuwa bazę. Hasło z `.env.example` jest demonstracyjne.
 
 ## 10. Ograniczenia demonstratora
 
-- Historia stanu jest zapisywana dla komunikatów `online` oraz MQTT zawierających pole `output`.
-- Oczekiwanie na odpowiedź RPC działa w pamięci procesu; po restarcie aplikacji nierozstrzygnięte wywołania pozostają w bazie ze statusem `PENDING` i nie są automatycznie wznawiane.
-- Nie ma uwierzytelniania REST.
+- Historia stanu jest zapisywana dla komunikatów `online` oraz ramek MQTT/WebSocket zawierających pole `output`.
+- Oczekiwanie na odpowiedź RPC działa w pamięci procesu; po restarcie aplikacji nierozstrzygnięte wywołania pozostają w bazie ze statusem `PENDING` i nie są automatycznie wznawiane. Dotyczy to także WebSocketu.
+- Nie ma uwierzytelniania REST. Klienty HTTP i WebSocket nie obsługują Digest Authentication.
 - Mosquitto jest skonfigurowany do lokalnych testów bez uwierzytelniania.
-- HTTP RPC jest pokazany jako alternatywny transport; nie używaj jednocześnie kilku niezależnych systemów do sterowania tym samym przekaźnikiem bez uzgodnienia źródła prawdy.
+- MQTT, HTTP i WebSocket są alternatywnymi transportami; nie używaj jednocześnie kilku niezależnych systemów do sterowania tym samym przekaźnikiem bez uzgodnienia źródła prawdy. Ostatnia ramka stanu wygrywa w `GET /api/shelly/status`.
+- Dla `wss://` z certyfikatem self-signed trzeba skonfigurować zaufanie w `HttpClient`; w prostym scenariuszu lokalnym używaj `ws://`.
 - Harmonogramy i logikę „po zmroku / o świcie” najlepiej wykonywać lokalnie w Shelly lub w niezależnym kontrolerze automatyki, aby działały także przy wyłączonej aplikacji Java.
 
 ## 11. Dokumentacja
 
 - Spring Integration MQTT: https://docs.spring.io/spring-integration/reference/mqtt.html
 - Spring Boot 4.2: https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/
-- Shelly RPC Channels: https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/
+- springdoc-openapi (OpenAPI 3 i Swagger UI): https://springdoc.org/
+- Shelly RPC Channels (HTTP/WebSocket/MQTT): https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/
+- Shelly Authentication (Digest): https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/
 - Shelly MQTT: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Mqtt/
 - Shelly Notifications: https://shelly-api-docs.shelly.cloud/gen2/General/Notifications/

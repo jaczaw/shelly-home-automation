@@ -1,46 +1,83 @@
 package pl.homeautomation.rest;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import pl.homeautomation.persistence.DeviceStateHistoryRepository.StateHistoryEntry;
+import pl.homeautomation.persistence.RpcExchangeRepository.RpcExchange;
+import pl.homeautomation.rpc.RpcCommand;
+import pl.homeautomation.rpc.RpcResult;
 import pl.homeautomation.service.ShellyService;
+import pl.homeautomation.service.ShellyStateService.ShellySnapshot;
+import pl.homeautomation.websocket.ShellyWebSocketTransport.ConnectionState;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/shelly")
-public class ShellyController {
+public class ShellyController implements ShellyApi {
     private final ShellyService service;
     public ShellyController(ShellyService service) { this.service = service; }
 
-    @PostMapping("/on")
-    public ResponseEntity<?> turnOn() { return ResponseEntity.accepted().body(service.turnOn()); }
+    @Override
+    public ResponseEntity<RpcCommand> turnOn() { return ResponseEntity.accepted().body(service.turnOn()); }
 
-    @PostMapping("/off")
-    public ResponseEntity<?> turnOff() { return ResponseEntity.accepted().body(service.turnOff()); }
+    @Override
+    public ResponseEntity<RpcCommand> turnOff() { return ResponseEntity.accepted().body(service.turnOff()); }
 
-    @PostMapping("/status/request")
-    public ResponseEntity<?> requestStatus() {
+    @Override
+    public ResponseEntity<RpcCommand> requestStatus() {
         return ResponseEntity.accepted().body(service.requestStatus());
     }
 
-    @GetMapping("/status")
-    public ResponseEntity<?> status() { return ResponseEntity.ok(service.snapshot()); }
+    @Override
+    public ResponseEntity<ShellySnapshot> status() { return ResponseEntity.ok(service.snapshot()); }
 
-    @GetMapping("/rpc/{requestId}")
-    public ResponseEntity<?> rpc(@PathVariable long requestId) {
-        Object result = service.rpcExchange(requestId);
+    @Override
+    public ResponseEntity<RpcExchange> rpc(long requestId) {
+        RpcExchange result = service.rpcExchange(requestId);
         return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result);
     }
 
-    @GetMapping("/history")
-    public ResponseEntity<?> history(@RequestParam(defaultValue = "100") int limit) {
+    @Override
+    public ResponseEntity<List<StateHistoryEntry>> history(int limit) {
         return ResponseEntity.ok(service.history(limit));
     }
 
-    @PostMapping("/rest/on")
+    @Override
     public ResponseEntity<String> restOn() { return ResponseEntity.ok(service.turnOnViaHttp()); }
 
-    @PostMapping("/rest/off")
+    @Override
     public ResponseEntity<String> restOff() { return ResponseEntity.ok(service.turnOffViaHttp()); }
 
-    @GetMapping("/rest/status")
+    @Override
     public ResponseEntity<String> restStatus() { return ResponseEntity.ok(service.getStatusViaHttp()); }
+
+    @Override
+    public ResponseEntity<RpcResult> webSocketOn() {
+        return webSocketResponse(service.turnOnViaWebSocket());
+    }
+
+    @Override
+    public ResponseEntity<RpcResult> webSocketOff() {
+        return webSocketResponse(service.turnOffViaWebSocket());
+    }
+
+    @Override
+    public ResponseEntity<RpcResult> webSocketStatus() {
+        return webSocketResponse(service.getStatusViaWebSocket());
+    }
+
+    @Override
+    public ResponseEntity<ConnectionState> webSocketConnection() {
+        return ResponseEntity.ok(service.webSocketState());
+    }
+
+    private ResponseEntity<RpcResult> webSocketResponse(RpcResult result) {
+        if ("ERROR".equals(result.status())) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(result);
+        }
+        return ResponseEntity.ok(result);
+    }
 }

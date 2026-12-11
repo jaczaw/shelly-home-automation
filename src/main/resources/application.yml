@@ -20,6 +20,13 @@ management:
   endpoint:
     health:
       show-details: never
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
 automation:
   mqtt:
     host: ${MQTT_HOST:localhost}
@@ -33,5 +40,6 @@ automation:
     topic-prefix: ${SHELLY_TOPIC_PREFIX}
     switch-id: ${SHELLY_SWITCH_ID}
     http-base-url: ${SHELLY_HTTP_BASE_URL}
+    websocket-url: ${SHELLY_WEBSOCKET_URL:}
   rpc:
     timeout: ${SHELLY_RPC_TIMEOUT:8s}
