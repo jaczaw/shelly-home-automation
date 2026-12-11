@@ -1,6 +1,6 @@
 # Shelly Home Automation
 
-Przykładowy projekt: **Java 25 + Spring Boot 4.2.0 + Spring Integration 7.2.0 + HiveMQ MQTT Client + Mosquitto + Shelly 1 Mini Gen3**.
+Przykładowy projekt: **Java 25 + Spring Boot 4.2.0 + Spring Integration 7.2.0 + HiveMQ MQTT Client + Mosquitto + Angular 20 + Material + Tailwind CSS + Shelly 1 Mini Gen3**.
 
 Projekt demonstruje:
 - sterowanie Shelly przez MQTT RPC;
@@ -10,13 +10,15 @@ Projekt demonstruje:
 - REST API aplikacji Spring Boot;
 - dokumentację OpenAPI 3 i interfejs Swagger UI;
 - bezpośrednie sterowanie Shelly przez HTTP RPC;
-- rozdzielenie kanału transportowego od logiki aplikacji.
+- rozdzielenie kanału transportowego od logiki aplikacji;
+- panel WWW (Angular 20, standalone components, Signals) do sterowania i podglądu danych.
 
 ## 1. Wymagania
 
 - JDK 25
 - Maven 3.9+
 - Docker + Docker Compose
+- Node.js 22 + npm 11 (tylko do pracy nad frontendem; obraz Dockera buduje go sam)
 - Shelly 1 Mini Gen3 w tej samej sieci IP co broker i aplikacja
 
 Sprawdź:
@@ -24,6 +26,8 @@ Sprawdź:
 java -version
 mvn -version
 docker compose version
+node --version
+npm --version
 ```
 
 ## 2. Konfiguracja Shelly
@@ -146,6 +150,18 @@ Docker Compose automatycznie odczytuje `.env` w celu podstawiania wartości
 `${...}` w `compose.yaml`. Dodatkowo usługa Mosquitto ma `env_file: .env`,
 więc zmienne są przekazywane do kontenera.
 
+Najważniejsze zmienne dla całego stosu:
+- `FRONTEND_PORT` (domyślnie `8081`) — port panelu WWW w przeglądarce;
+- `BACKEND_PORT` (domyślnie `8080`) — port API, wystawiony tylko na `127.0.0.1`;
+- `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`;
+- `MQTT_PORT` oraz `MQTT_CLIENT_ID`;
+- `SHELLY_DEVICE_ID`, `SHELLY_TOPIC_PREFIX`, `SHELLY_HTTP_BASE_URL`,
+  `SHELLY_WEBSOCKET_URL`, `SHELLY_SWITCH_ID`, `SHELLY_RPC_TIMEOUT`.
+
+`SHELLY_TOPIC_PREFIX` ustaw jawnie na prefiks topicu urządzenia. Wartość
+`${SHELLY_DEVICE_ID}` nie jest rozwijana wewnątrz `.env`; jeśli urządzenie ma
+własny prefiks, wpisz go bezpośrednio.
+
 Plik `.env` jest wykluczony przez `.gitignore`; do repozytorium dodawaj tylko
 `.env.example`.
 
@@ -156,14 +172,34 @@ Compose nie ustawia ich w powłoce ani w procesie Javy uruchomionym poza Dockere
 ustaw je w konfiguracji uruchomieniowej IDE lub załaduj `.env` narzędziem
 takim jak `direnv`.
 
-## 4. Uruchomienie brokera MQTT
+## 4. Uruchomienie całego stosu (Docker Compose)
 
-W katalogu projektu:
+Compose buduje i uruchamia cztery usługi: `postgres`, `mosquitto`, `backend`
+oraz `frontend`.
+
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
-docker compose logs -f mosquitto
+docker compose logs -f backend frontend
 ```
+
+Po starcie:
+- panel WWW: `http://localhost:${FRONTEND_PORT:-8081}`;
+- API i Swagger UI są proxowane przez Nginx (`/api`, `/actuator`, `/v3/api-docs`, `/swagger-ui`);
+- backend jest opcjonalnie dostępny lokalnie pod `http://127.0.0.1:${BACKEND_PORT:-8080}`;
+- PostgreSQL: `localhost:${POSTGRES_PORT:-5432}`;
+- Mosquitto: `localhost:${MQTT_PORT:-1883}`.
+
+Frontend (Nginx) proxuje żądania do `http://backend:8080`, dlatego nie ma CORS
+i nie trzeba konfigurować osobnego adresu API w przeglądarce.
+
+Zatrzymanie stosu bez utraty danych:
+```bash
+docker compose down
+```
+
+`docker compose down -v` usuwa także wolumeny `postgres-data`, `mosquitto-data`
+i `mosquitto-log`; używaj go tylko świadomie.
 
 **Uwaga bezpieczeństwa:** dołączony Mosquitto ma `allow_anonymous true`, aby ułatwić lokalny test. Nie wystawiaj portu 1883 do Internetu ani niezaufanej sieci. W środowisku docelowym skonfiguruj użytkowników/hasła, ACL oraz TLS, a dostęp do portu ogranicz firewallem.
 
@@ -204,8 +240,9 @@ ochronę hasłem urządzenia, przed użyciem endpointów `/api/shelly/rest/*` lu
 `/api/shelly/ws/*` dodaj obsługę Digest. Nie wyłączaj uwierzytelniania w sieci,
 której nie ufasz.
 
-## 6. Uruchomienie aplikacji
+## 6. Uruchomienie aplikacji bez Dockera
 
+Backend:
 ```bash
 mvn clean test
 mvn spring-boot:run
@@ -213,7 +250,52 @@ mvn spring-boot:run
 
 Aplikacja nasłuchuje na `http://localhost:8080`.
 
-## 7. REST API aplikacji
+Frontend w trybie deweloperskim (osobny terminal):
+```bash
+cd frontend
+npm ci
+npm start
+```
+
+`ng serve` działa na `http://localhost:4200` i proxuje `/api`, `/actuator`,
+`/v3/api-docs` oraz `/swagger-ui` do `http://localhost:8080` zgodnie z
+`frontend/proxy.conf.json`. Dzięki temu w kodzie używane są ścieżki względne
+(`/api/shelly/...`) w obu trybach: deweloperskim i produkcyjnym (Nginx).
+
+Build produkcyjny i testy frontendu:
+```bash
+cd frontend
+npm run build
+npm test -- --watch=false --browsers=ChromeHeadless
+```
+
+## 7. Panel WWW (Angular 20)
+
+Frontend znajduje się w katalogu `frontend/` i używa:
+- Angular 20 ze standalone components, Signals i lazy loadingiem tras;
+- Angular Material 20 (toolbar, karty, taby, tabele, dialogi, snackbar, spinner);
+- Tailwind CSS 4 do layoutu, siatki i responsywności.
+
+Trasy:
+- `/dashboard` — stan urządzenia, sterowanie MQTT/HTTP/WebSocket i ostatnie wymiany RPC;
+- `/history` — historia stanów z PostgreSQL;
+- `/diagnostics` — stan `/actuator/health`, połączenia WebSocket i dokumentacji OpenAPI.
+
+Struktura katalogów:
+```
+frontend/src/app/
+  core/        modele, serwisy API, polling RPC, interceptory
+  features/    dashboard, history, diagnostics
+  shared/      komponenty wielokrotnego użytku (status-badge, json-viewer-dialog)
+```
+
+Docker buduje frontend w dwóch etapach (`node:22.12-alpine` → `nginx:stable-alpine`).
+Nginx serwuje pliki statyczne, obsługuje deep-linki (`try_files ... /index.html`)
+i proxuje API do backendu. Konfiguracja szablonu znajduje się w
+`frontend/nginx/default.conf.template`, a adres backendu jest ustawiany zmienną
+`BACKEND_URL` w `compose.yaml`.
+
+## 8. REST API aplikacji
 
 Włączenie przez MQTT:
 ```bash
@@ -281,7 +363,7 @@ Kontrola zdrowia aplikacji:
 curl http://localhost:8080/actuator/health
 ```
 
-### 7.1. Dokumentacja OpenAPI 3 i Swagger UI
+### 8.1. Dokumentacja OpenAPI 3 i Swagger UI
 
 Projekt używa `springdoc-openapi-starter-webmvc-ui` 3.2.1, zgodnego ze
 Spring Boot 4.2 i Jacksonem 3. Dokumentacja generowana jest z adnotacji
@@ -299,7 +381,7 @@ warstwą delegującą do `ShellyService`, bez duplikowania adnotacji dokumentacj
 Aby odświeżyć dokument po zmianie API, wystarczy zrestartować aplikację.
 Testy `mvn test` nie wymagają uruchomionego Swagger UI.
 
-## 8. Ważne informacje o protokole Shelly
+## 9. Ważne informacje o protokole Shelly
 
 Gen2/Gen3 używa RPC w JSON. MQTT topics:
 - polecenia do urządzenia: `<topic-prefix>/rpc`
@@ -319,9 +401,13 @@ Aplikacja wysyła ramki z `src` równym `MQTT_CLIENT_ID`, koreluje odpowiedzi po
 `id` i po połączeniu wysyła początkowy `Switch.GetStatus`, aby urządzenie
 zaczęło przysyłać powiadomienia. Ramki `NotifyStatus`/`NotifyEvent` aktualizują
 `GET /api/shelly/status` i trafiają do historii z topicem `websocket`. Klient
-utrzymuje jedno połączenie i ponawia je po zerwaniu.
+otwiera połączenie już przy starcie aplikacji (nie dopiero przy pierwszym
+poleceniu), utrzymuje jedno połączenie i ponawia je po zerwaniu z narastającym
+opóźnieniem. Dzięki temu `GET /api/shelly/ws/connection` pokazuje
+`connected: true` także wtedy, gdy użytkownik nie wysłał jeszcze żadnego
+polecenia.
 
-## 9. PostgreSQL i trwałość danych
+## 10. PostgreSQL i trwałość danych
 
 Compose uruchamia PostgreSQL 17 z wolumenem `postgres-data`. Schemat tabel
 `device_state_history` i `rpc_exchange` jest inicjalizowany przez `schema.sql`.
@@ -332,21 +418,25 @@ Tabela `rpc_exchange` przechowuje żądania i odpowiedzi RPC, transport
 Dane pozostają po restarcie kontenerów dzięki wolumenowi Docker. Usunięcie
 wolumenu `postgres-data` usuwa bazę. Hasło z `.env.example` jest demonstracyjne.
 
-## 10. Ograniczenia demonstratora
+## 11. Ograniczenia demonstratora
 
 - Historia stanu jest zapisywana dla komunikatów `online` oraz ramek MQTT/WebSocket zawierających pole `output`.
 - Oczekiwanie na odpowiedź RPC działa w pamięci procesu; po restarcie aplikacji nierozstrzygnięte wywołania pozostają w bazie ze statusem `PENDING` i nie są automatycznie wznawiane. Dotyczy to także WebSocketu.
-- Nie ma uwierzytelniania REST. Klienty HTTP i WebSocket nie obsługują Digest Authentication.
+- Nie ma uwierzytelniania REST ani panelu WWW. Aplikacja jest przeznaczona do zaufanej sieci LAN; nie wystawiaj portu frontendu do Internetu. Klienty HTTP i WebSocket nie obsługują Digest Authentication.
+- Panel WWW nie przechowuje ustawień urządzenia w przeglądarce; wszystkie dane pobiera z API backendu.
 - Mosquitto jest skonfigurowany do lokalnych testów bez uwierzytelniania.
 - MQTT, HTTP i WebSocket są alternatywnymi transportami; nie używaj jednocześnie kilku niezależnych systemów do sterowania tym samym przekaźnikiem bez uzgodnienia źródła prawdy. Ostatnia ramka stanu wygrywa w `GET /api/shelly/status`.
 - Dla `wss://` z certyfikatem self-signed trzeba skonfigurować zaufanie w `HttpClient`; w prostym scenariuszu lokalnym używaj `ws://`.
 - Harmonogramy i logikę „po zmroku / o świcie” najlepiej wykonywać lokalnie w Shelly lub w niezależnym kontrolerze automatyki, aby działały także przy wyłączonej aplikacji Java.
 
-## 11. Dokumentacja
+## 12. Dokumentacja
 
 - Spring Integration MQTT: https://docs.spring.io/spring-integration/reference/mqtt.html
 - Spring Boot 4.2: https://spring.io/blog/2026/11/19/spring-boot-4-2-0-available-now/
 - springdoc-openapi (OpenAPI 3 i Swagger UI): https://springdoc.org/
+- Angular: https://angular.dev/
+- Angular Material: https://material.angular.dev/
+- Tailwind CSS: https://tailwindcss.com/
 - Shelly RPC Channels (HTTP/WebSocket/MQTT): https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/
 - Shelly Authentication (Digest): https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/
 - Shelly MQTT: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Mqtt/

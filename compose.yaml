@@ -32,6 +32,61 @@ services:
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
 
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shelly-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-homeautomation}
+      DB_USERNAME: ${POSTGRES_USER:-homeautomation}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_CLIENT_ID: ${MQTT_CLIENT_ID:-java-home-automation}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      SHELLY_DEVICE_ID: ${SHELLY_DEVICE_ID}
+      SHELLY_TOPIC_PREFIX: ${SHELLY_TOPIC_PREFIX}
+      SHELLY_SWITCH_ID: ${SHELLY_SWITCH_ID:-0}
+      SHELLY_HTTP_BASE_URL: ${SHELLY_HTTP_BASE_URL}
+      SHELLY_WEBSOCKET_URL: ${SHELLY_WEBSOCKET_URL:-}
+      SHELLY_RPC_TIMEOUT: ${SHELLY_RPC_TIMEOUT:-8s}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shelly-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "${FRONTEND_PORT:-8081}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 volumes:
   postgres-data:
   mosquitto-data:

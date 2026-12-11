@@ -3,6 +3,8 @@ package pl.homeautomation.websocket;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import pl.homeautomation.config.RpcProperties;
 import pl.homeautomation.config.ShellyProperties;
@@ -36,7 +38,6 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
     private final Object connectionLock = new Object();
     private final Object sendLock = new Object();
     private final AtomicBoolean closed = new AtomicBoolean();
-    private final AtomicBoolean everConnected = new AtomicBoolean();
     private final AtomicBoolean reconnectPending = new AtomicBoolean();
     private final AtomicInteger reconnectAttempt = new AtomicInteger();
 
@@ -75,6 +76,20 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
         return state.get();
     }
 
+    /**
+     * Utrzymuje kanał WebSocket aktywny od startu aplikacji, aby powiadomienia
+     * {@code NotifyStatus}/{@code NotifyEvent} docierały bez oczekiwania na
+     * pierwsze polecenie użytkownika.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void connectOnStartup() {
+        ensureConnected().whenComplete((webSocket, error) -> {
+            if (error != null) {
+                log.debug("Nie udało się otworzyć WebSocket przy starcie: {}", rootMessage(error));
+            }
+        });
+    }
+
     @PreDestroy
     @Override
     public void close() {
@@ -108,7 +123,6 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
                 .buildAsync(uri, new Listener())
                 .thenApply(webSocket -> {
                     socket.set(webSocket);
-                    everConnected.set(true);
                     reconnectAttempt.set(0);
                     state.set(new ConnectionState(true, uri.toString(), null));
                     Runnable handler = connectedHandler.get();
@@ -124,6 +138,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
                 .whenComplete((webSocket, error) -> {
                     if (error != null) {
                         state.set(new ConnectionState(false, uri.toString(), rootMessage(error)));
+                        scheduleReconnect();
                     }
                 });
 
@@ -148,7 +163,7 @@ public class JdkShellyWebSocketTransport implements ShellyWebSocketTransport {
     }
 
     private void scheduleReconnect() {
-        if (closed.get() || !everConnected.get()) {
+        if (closed.get()) {
             return;
         }
         if (!reconnectPending.compareAndSet(false, true)) {
