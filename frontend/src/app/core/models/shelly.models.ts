@@ -70,6 +70,35 @@ export interface ShellyAvailability {
   outages: ShellyOutage[];
 }
 
+export interface ShellyDeviceInfo {
+  id?: string;
+  mac?: string;
+  model?: string;
+  gen?: number;
+  fw_id?: string;
+  ver?: string;
+  app?: string;
+  uptime?: number;
+}
+
+export interface ShellySystemStatus {
+  uptime?: number;
+  restart_count?: number;
+  restart_required?: boolean;
+  ram_free?: number;
+  ram_size?: number;
+  cfg_rev?: number;
+  tmp?: { tC?: number; tF?: number };
+  wifi?: {
+    sta?: { rssi?: number; ssid?: string; ip?: string; status?: string };
+    sta_ip?: string;
+    rssi?: number;
+    ssid?: string;
+    status?: string;
+  };
+  'switch:0'?: { temperature?: { tC?: number; tF?: number }; counts?: Record<string, number> };
+}
+
 export interface WebSocketConnectionState {
   connected: boolean;
   url: string;

@@ -328,6 +328,17 @@ curl "http://localhost:8080/api/shelly/availability?range=24h"
 curl "http://localhost:8080/api/shelly/availability?range=7d"
 ```
 
+Diagnostyka urządzenia:
+```bash
+curl http://localhost:8080/api/shelly/device-info
+curl http://localhost:8080/api/shelly/sys-status
+curl http://localhost:8080/api/shelly/device-status
+```
+
+Panel diagnostyczny prezentuje m.in. model, firmware, MAC, uptime, adres IP,
+RSSI WiFi, temperaturę, informację o wymaganym restarcie i licznik restartów,
+jeśli dane urządzenie go raportuje.
+
 Strumień zdarzeń na żywo dla panelu WWW (SSE):
 ```bash
 curl -N http://localhost:8080/api/shelly/events

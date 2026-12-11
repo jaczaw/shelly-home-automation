@@ -167,6 +167,30 @@ public interface ShellyApi {
     ResponseEntity<String> restStatus();
 
     @Operation(
+        summary = "Pobierz informacje o urządzeniu Shelly",
+        description = "Wywołuje `Shelly.GetDeviceInfo` przez HTTP RPC i zwraca surowy JSON urządzenia.")
+    @ApiResponse(responseCode = "200", description = "Informacje urządzenia",
+        content = @Content(mediaType = "application/json", schema = @Schema(type = "string")))
+    @GetMapping("/device-info")
+    ResponseEntity<String> deviceInfo();
+
+    @Operation(
+        summary = "Pobierz status systemowy Shelly",
+        description = "Wywołuje `Sys.GetStatus` przez HTTP RPC i zwraca surowy JSON urządzenia.")
+    @ApiResponse(responseCode = "200", description = "Status systemowy",
+        content = @Content(mediaType = "application/json", schema = @Schema(type = "string")))
+    @GetMapping("/sys-status")
+    ResponseEntity<String> systemStatus();
+
+    @Operation(
+        summary = "Pobierz pełny status urządzenia Shelly",
+        description = "Wywołuje `Shelly.GetStatus` przez HTTP RPC; odpowiedź zawiera WiFi, temperaturę i status komponentów.")
+    @ApiResponse(responseCode = "200", description = "Pełny status urządzenia",
+        content = @Content(mediaType = "application/json", schema = @Schema(type = "string")))
+    @GetMapping("/device-status")
+    ResponseEntity<String> deviceStatus();
+
+    @Operation(
         summary = "Włącz przekaźnik przez WebSocket RPC",
         description = """
             Wysyła `Switch.Set` kanałem WebSocket i blokuje do odpowiedzi urządzenia

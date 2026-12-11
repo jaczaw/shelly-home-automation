@@ -55,6 +55,9 @@ public class ShellyService {
     public String turnOnViaHttp() { return restClient.setSwitch(true); }
     public String turnOffViaHttp() { return restClient.setSwitch(false); }
     public String getStatusViaHttp() { return restClient.getSwitchStatus(); }
+    public String getDeviceInfoViaHttp() { return restClient.getDeviceInfo(); }
+    public String getSystemStatusViaHttp() { return restClient.getSystemStatus(); }
+    public String getDeviceStatusViaHttp() { return restClient.getDeviceStatus(); }
 
     public RpcResult turnOnViaWebSocket() { return webSocketRpcService.sendSwitchSet(true); }
     public RpcResult turnOffViaWebSocket() { return webSocketRpcService.sendSwitchSet(false); }

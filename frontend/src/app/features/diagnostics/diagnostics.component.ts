@@ -10,6 +10,8 @@ import {
   HealthResponse,
   OpenApiInfoResponse,
   ShellyAvailability,
+  ShellyDeviceInfo,
+  ShellySystemStatus,
 } from '../../core/models/shelly.models';
 import { ShellyApiService } from '../../core/services/shelly-api.service';
 import { ShellyEventsService } from '../../core/services/shelly-events.service';
@@ -40,6 +42,9 @@ export class DiagnosticsComponent {
   protected readonly openApi = signal<OpenApiInfoResponse | null>(null);
   protected readonly availabilityRange = signal<'24h' | '7d'>('24h');
   protected readonly availability = signal<ShellyAvailability | null>(null);
+  protected readonly deviceInfo = signal<ShellyDeviceInfo | null>(null);
+  protected readonly systemStatus = signal<ShellySystemStatus | null>(null);
+  protected readonly deviceStatus = signal<ShellySystemStatus | null>(null);
   protected readonly loading = signal(false);
   protected readonly lastRefresh = signal<Date | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
@@ -54,6 +59,9 @@ export class DiagnosticsComponent {
             health: this.api.getHealth().pipe(catchError(() => of(null))),
             openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
             availability: this.api.getAvailability(this.availabilityRange()).pipe(catchError(() => of(null))),
+            deviceInfo: this.api.getDeviceInfo().pipe(catchError(() => of(null))),
+            systemStatus: this.api.getSystemStatus().pipe(catchError(() => of(null))),
+            deviceStatus: this.api.getDeviceStatus().pipe(catchError(() => of(null))),
           }),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -61,6 +69,9 @@ export class DiagnosticsComponent {
       .subscribe((result) => {
         this.applyHealth(result.health, result.openApi);
         this.availability.set(result.availability);
+        this.deviceInfo.set(this.parsePayload<ShellyDeviceInfo>(result.deviceInfo));
+        this.systemStatus.set(this.parsePayload<ShellySystemStatus>(result.systemStatus));
+        this.deviceStatus.set(this.parsePayload<ShellySystemStatus>(result.deviceStatus));
       });
   }
 
@@ -72,6 +83,9 @@ export class DiagnosticsComponent {
       health: this.api.getHealth().pipe(catchError(() => of(null))),
       openApi: this.api.getOpenApiInfo().pipe(catchError(() => of(null))),
       availability: this.api.getAvailability(this.availabilityRange()).pipe(catchError(() => of(null))),
+      deviceInfo: this.api.getDeviceInfo().pipe(catchError(() => of(null))),
+      systemStatus: this.api.getSystemStatus().pipe(catchError(() => of(null))),
+      deviceStatus: this.api.getDeviceStatus().pipe(catchError(() => of(null))),
     })
       .pipe(
         finalize(() => this.loading.set(false)),
@@ -80,6 +94,9 @@ export class DiagnosticsComponent {
       .subscribe((result) => {
         this.applyHealth(result.health, result.openApi);
         this.availability.set(result.availability);
+        this.deviceInfo.set(this.parsePayload<ShellyDeviceInfo>(result.deviceInfo));
+        this.systemStatus.set(this.parsePayload<ShellySystemStatus>(result.systemStatus));
+        this.deviceStatus.set(this.parsePayload<ShellySystemStatus>(result.deviceStatus));
       });
   }
 
@@ -104,6 +121,40 @@ export class DiagnosticsComponent {
   protected availabilityPercentage(): string {
     const percentage = this.availability()?.onlinePercentage;
     return percentage === undefined ? '—' : `${percentage.toFixed(2)}%`;
+  }
+
+  protected formatUptime(seconds: number | undefined): string {
+    if (seconds === undefined) {
+      return '—';
+    }
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return `${days} d ${hours} h ${minutes} min`;
+  }
+
+  protected wifiIp(): string | undefined {
+    return this.deviceStatus()?.wifi?.sta_ip ?? this.deviceStatus()?.wifi?.sta?.ip;
+  }
+
+  protected wifiRssi(): number | undefined {
+    return this.deviceStatus()?.wifi?.rssi ?? this.deviceStatus()?.wifi?.sta?.rssi;
+  }
+
+  protected temperature(): number | undefined {
+    return this.deviceStatus()?.['switch:0']?.temperature?.tC;
+  }
+
+  private parsePayload<T>(payload: string | null): T | null {
+    if (!payload) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(payload) as { result?: T };
+      return parsed.result ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private applyHealth(

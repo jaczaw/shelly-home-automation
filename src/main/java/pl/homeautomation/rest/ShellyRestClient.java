@@ -49,4 +49,33 @@ public class ShellyRestClient {
                 .retrieve()
                 .body(String.class);
     }
+
+    public String getDeviceInfo() {
+        return call("Shelly.GetDeviceInfo", "{}");
+    }
+
+    public String getSystemStatus() {
+        return call("Sys.GetStatus", "{}");
+    }
+
+    public String getDeviceStatus() {
+        return call("Shelly.GetStatus", "{}");
+    }
+
+    private String call(String method, String params) {
+        String body = """
+                {
+                  "id": 3,
+                  "method": "%s",
+                  "params": %s
+                }
+                """.formatted(method, params);
+
+        return restClient.post()
+            .uri("/rpc")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(String.class);
+    }
 }

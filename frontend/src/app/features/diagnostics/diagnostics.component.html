@@ -131,6 +131,73 @@
 
     <mat-card class="lg:col-span-2">
       <mat-card-header>
+        <mat-card-title>Informacje o urządzeniu</mat-card-title>
+        <mat-card-subtitle>Shelly.GetDeviceInfo oraz Sys.GetStatus</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Model</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ deviceInfo()?.model ?? '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Firmware</p>
+            <p class="mt-1 break-all font-medium text-slate-900">
+              {{ deviceInfo()?.ver ?? '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">MAC</p>
+            <p class="mt-1 break-all font-mono text-sm text-slate-900">
+              {{ deviceInfo()?.mac ?? '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Uptime</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ formatUptime(systemStatus()?.uptime ?? deviceInfo()?.uptime) }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Adres IP</p>
+            <p class="mt-1 font-mono text-sm text-slate-900">
+              {{ wifiIp() ?? '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">WiFi RSSI</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ wifiRssi() !== undefined ? wifiRssi() + ' dBm' : '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Temperatura</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ temperature() !== undefined ? temperature() + ' °C' : '—' }}
+            </p>
+          </div>
+          <div class="rounded-xl bg-slate-50 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-500">Restarty</p>
+            <p class="mt-1 font-medium text-slate-900">
+              {{ systemStatus()?.restart_count !== undefined ? systemStatus()!.restart_count : '—' }}
+              @if (systemStatus()?.restart_required === true) {
+                <span class="ml-1 text-amber-700">(wymagany)</span>
+              }
+            </p>
+          </div>
+        </div>
+        @if (!deviceInfo() && !systemStatus() && !deviceStatus()) {
+          <p class="mt-4 text-sm text-slate-500">
+            Nie udało się pobrać informacji diagnostycznych z urządzenia.
+          </p>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    <mat-card class="lg:col-span-2">
+      <mat-card-header>
         <mat-card-title>OpenAPI 3</mat-card-title>
         <mat-card-subtitle>Dokumentacja generowana przez springdoc-openapi</mat-card-subtitle>
       </mat-card-header>

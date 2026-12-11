@@ -68,6 +68,21 @@ public class ShellyController implements ShellyApi {
     public ResponseEntity<String> restStatus() { return ResponseEntity.ok(service.getStatusViaHttp()); }
 
     @Override
+    public ResponseEntity<String> deviceInfo() {
+        return ResponseEntity.ok(service.getDeviceInfoViaHttp());
+    }
+
+    @Override
+    public ResponseEntity<String> systemStatus() {
+        return ResponseEntity.ok(service.getSystemStatusViaHttp());
+    }
+
+    @Override
+    public ResponseEntity<String> deviceStatus() {
+        return ResponseEntity.ok(service.getDeviceStatusViaHttp());
+    }
+
+    @Override
     public ResponseEntity<RpcResult> webSocketOn() {
         return webSocketResponse(service.turnOnViaWebSocket());
     }

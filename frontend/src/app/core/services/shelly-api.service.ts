@@ -62,6 +62,18 @@ export class ShellyApiService {
     return this.http.get(`${this.baseUrl}/rest/status`, { responseType: 'text' });
   }
 
+  getDeviceInfo(): Observable<string> {
+    return this.http.get(`${this.baseUrl}/device-info`, { responseType: 'text' });
+  }
+
+  getSystemStatus(): Observable<string> {
+    return this.http.get(`${this.baseUrl}/sys-status`, { responseType: 'text' });
+  }
+
+  getDeviceStatus(): Observable<string> {
+    return this.http.get(`${this.baseUrl}/device-status`, { responseType: 'text' });
+  }
+
   turnOnViaWebSocket(): Observable<RpcResult> {
     return this.http.post<RpcResult>(`${this.baseUrl}/ws/on`, null);
   }
