@@ -27,6 +27,10 @@
         <mat-icon>refresh</mat-icon>
         Odśwież wszystko
       </button>
+      <button mat-stroked-button type="button" [disabled]="exporting()" (click)="exportRpcCsv()">
+        <mat-icon>download</mat-icon>
+        Eksport RPC
+      </button>
     </div>
   </header>
 

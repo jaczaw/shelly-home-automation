@@ -29,6 +29,10 @@
         <mat-icon>refresh</mat-icon>
         Odśwież
       </button>
+      <button mat-stroked-button type="button" [disabled]="exporting()" (click)="exportCsv()">
+        <mat-icon>download</mat-icon>
+        Eksport CSV
+      </button>
     </div>
   </header>
 

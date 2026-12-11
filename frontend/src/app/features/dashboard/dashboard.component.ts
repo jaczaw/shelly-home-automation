@@ -58,6 +58,7 @@ export class DashboardComponent {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly lastResult = signal<string | null>(null);
   protected readonly lastResultTitle = signal('Ostatnia odpowiedź');
+  protected readonly exporting = signal(false);
 
   constructor() {
     this.refreshAll();
@@ -228,6 +229,27 @@ export class DashboardComponent {
 
   protected dismissError(): void {
     this.errorMessage.set(null);
+  }
+
+  protected exportRpcCsv(): void {
+    this.exporting.set(true);
+    this.api
+      .exportRpcCsv(10000)
+      .pipe(
+        finalize(() => this.exporting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = 'shelly-rpc-exchanges.csv';
+          anchor.click();
+          URL.revokeObjectURL(url);
+        },
+        error: () => this.notifications.error('Nie udało się wyeksportować wymian RPC.'),
+      });
   }
 
   private watchWithFallback(requestId: number) {

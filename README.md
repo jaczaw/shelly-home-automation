@@ -339,6 +339,15 @@ Panel diagnostyczny prezentuje m.in. model, firmware, MAC, uptime, adres IP,
 RSSI WiFi, temperaturę, informację o wymaganym restarcie i licznik restartów,
 jeśli dane urządzenie go raportuje.
 
+Eksport danych do CSV:
+```bash
+curl -OJ "http://localhost:8080/api/shelly/history/export?limit=1000"
+curl -OJ "http://localhost:8080/api/shelly/rpc/export?limit=1000"
+```
+
+Pliki są kodowane jako UTF-8 z BOM, używają separatora `;` i są gotowe do
+otwarcia w arkuszach kalkulacyjnych. Maksymalny eksport obejmuje 10000 rekordów.
+
 Strumień zdarzeń na żywo dla panelu WWW (SSE):
 ```bash
 curl -N http://localhost:8080/api/shelly/events

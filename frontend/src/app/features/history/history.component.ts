@@ -34,6 +34,7 @@ export class HistoryComponent {
   protected readonly limit = signal(100);
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly exporting = signal(false);
 
   constructor() {
     this.refresh();
@@ -68,11 +69,34 @@ export class HistoryComponent {
     this.refresh();
   }
 
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    this.api
+      .exportHistoryCsv(10000)
+      .pipe(
+        finalize(() => this.exporting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (blob) => this.download(blob, 'shelly-history.csv'),
+        error: () => this.errorMessage.set('Nie udało się wyeksportować historii.'),
+      });
+  }
+
   protected outputStatus(entry: StateHistoryEntry): string {
     return entry.output === null ? 'UNKNOWN' : entry.output ? 'ON' : 'OFF';
   }
 
   protected onlineStatus(entry: StateHistoryEntry): string {
     return entry.online === null ? 'UNKNOWN' : entry.online ? 'ONLINE' : 'OFFLINE';
+  }
+
+  private download(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 }

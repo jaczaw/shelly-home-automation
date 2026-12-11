@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -130,6 +132,26 @@ public interface ShellyApi {
     ResponseEntity<Availability> availability(
         @Parameter(description = "Zakres analizy: 24h albo 7d", example = "24h")
         @RequestParam(defaultValue = "24h") String range);
+
+    @Operation(
+        summary = "Eksportuj historię stanów do CSV",
+        description = "Zwraca ostatnie wpisy historii w formacie CSV UTF-8 z separatorem średnikowym.")
+    @ApiResponse(responseCode = "200", description = "Plik CSV historii stanów",
+        content = @Content(mediaType = "text/csv"))
+    @GetMapping("/history/export")
+    ResponseEntity<byte[]> historyExport(
+        @Parameter(description = "Maksymalna liczba rekordów (1-10000)", example = "1000")
+        @RequestParam(defaultValue = "1000") int limit);
+
+    @Operation(
+        summary = "Eksportuj wymiany RPC do CSV",
+        description = "Zwraca ostatnie wymiany RPC w formacie CSV UTF-8 z separatorem średnikowym.")
+    @ApiResponse(responseCode = "200", description = "Plik CSV wymian RPC",
+        content = @Content(mediaType = "text/csv"))
+    @GetMapping("/rpc/export")
+    ResponseEntity<byte[]> rpcExport(
+        @Parameter(description = "Maksymalna liczba rekordów (1-10000)", example = "1000")
+        @RequestParam(defaultValue = "1000") int limit);
 
     @Operation(
         summary = "Włącz przekaźnik przez HTTP RPC",

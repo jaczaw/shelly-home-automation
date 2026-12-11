@@ -1,6 +1,8 @@
 package pl.homeautomation.rest;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,6 +61,16 @@ public class ShellyController implements ShellyApi {
     }
 
     @Override
+    public ResponseEntity<byte[]> historyExport(int limit) {
+        return csvResponse("shelly-history.csv", service.historyCsv(limit));
+    }
+
+    @Override
+    public ResponseEntity<byte[]> rpcExport(int limit) {
+        return csvResponse("shelly-rpc-exchanges.csv", service.rpcCsv(limit));
+    }
+
+    @Override
     public ResponseEntity<String> restOn() { return ResponseEntity.ok(service.turnOnViaHttp()); }
 
     @Override
@@ -112,5 +124,12 @@ public class ShellyController implements ShellyApi {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(result);
         }
         return ResponseEntity.ok(result);
+    }
+
+    private ResponseEntity<byte[]> csvResponse(String filename, byte[] content) {
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType("text/csv"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+            .body(content);
     }
 }

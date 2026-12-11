@@ -44,6 +44,20 @@ export class ShellyApiService {
     });
   }
 
+  exportHistoryCsv(limit = 1000): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/history/export`, {
+      params: { limit },
+      responseType: 'blob',
+    });
+  }
+
+  exportRpcCsv(limit = 1000): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/rpc/export`, {
+      params: { limit },
+      responseType: 'blob',
+    });
+  }
+
   getAvailability(range = '24h'): Observable<ShellyAvailability> {
     return this.http.get<ShellyAvailability>(`${this.baseUrl}/availability`, {
       params: { range },

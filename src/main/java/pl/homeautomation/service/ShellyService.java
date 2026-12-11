@@ -22,6 +22,7 @@ public class ShellyService {
     private final ShellyStateService stateService;
     private final DeviceStateHistoryRepository history;
     private final ShellyAvailabilityService availabilityService;
+    private final CsvExportService csvExport;
     private final String deviceId;
 
     public ShellyService(ShellyMqttPublisher mqttPublisher,
@@ -30,6 +31,7 @@ public class ShellyService {
                          ShellyRestClient restClient, ShellyStateService stateService,
                          DeviceStateHistoryRepository history,
                          ShellyAvailabilityService availabilityService,
+                         CsvExportService csvExport,
                          ShellyProperties shelly) {
         this.mqttPublisher = mqttPublisher;
         this.rpcCorrelation = rpcCorrelation;
@@ -38,6 +40,7 @@ public class ShellyService {
         this.stateService = stateService;
         this.history = history;
         this.availabilityService = availabilityService;
+        this.csvExport = csvExport;
         this.deviceId = shelly.deviceId();
     }
 
@@ -50,6 +53,12 @@ public class ShellyService {
     }
     public ShellyAvailabilityService.Availability availability(String range) {
         return availabilityService.availability(range);
+    }
+    public byte[] historyCsv(int limit) {
+        return csvExport.historyCsv(history.findRecentForExport(deviceId, limit));
+    }
+    public byte[] rpcCsv(int limit) {
+        return csvExport.rpcCsv(rpcCorrelation.findRecentForExport(limit));
     }
     public ShellyStateService.ShellySnapshot snapshot() { return stateService.snapshot(); }
     public String turnOnViaHttp() { return restClient.setSwitch(true); }

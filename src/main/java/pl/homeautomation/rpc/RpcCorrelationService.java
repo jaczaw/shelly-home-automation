@@ -11,6 +11,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -110,6 +111,10 @@ public class RpcCorrelationService {
 
     public RpcExchangeRepository.RpcExchange find(long requestId) {
         return repository.find(requestId).orElse(null);
+    }
+
+    public List<RpcExchangeRepository.RpcExchange> findRecentForExport(int limit) {
+        return repository.findRecentForExport(limit);
     }
 
     public long timeoutMillis() {

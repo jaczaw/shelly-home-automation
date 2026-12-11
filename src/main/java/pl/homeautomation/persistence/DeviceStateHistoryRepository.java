@@ -47,6 +47,10 @@ public class DeviceStateHistoryRepository {
             .list();
     }
 
+    public List<StateHistoryEntry> findRecentForExport(String deviceId, int limit) {
+        return findRecent(deviceId, Math.min(limit, 10000));
+    }
+
     public List<AvailabilityEvent> findAvailabilityEvents(String deviceId, Instant from, Instant to) {
         return jdbcClient.sql("""
             SELECT observed_at, online

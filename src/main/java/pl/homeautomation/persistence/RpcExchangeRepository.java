@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public class RpcExchangeRepository {
@@ -59,6 +60,25 @@ public class RpcExchangeRepository {
                 rs.getTimestamp("completed_at") == null ? null :
                     rs.getTimestamp("completed_at").toInstant()))
             .optional();
+    }
+
+    public List<RpcExchange> findRecentForExport(int limit) {
+        return jdbcClient.sql("""
+            SELECT request_id, transport, device_id, method, request_payload, response_payload,
+                   status, error_message, requested_at, completed_at
+            FROM rpc_exchange
+            ORDER BY requested_at DESC, request_id DESC
+            LIMIT :limit
+            """)
+            .param("limit", Math.max(1, Math.min(limit, 10000)))
+            .query((rs, rowNum) -> new RpcExchange(
+                rs.getLong("request_id"), rs.getString("transport"), rs.getString("device_id"),
+                rs.getString("method"), rs.getString("request_payload"),
+                rs.getString("response_payload"), rs.getString("status"),
+                rs.getString("error_message"), rs.getTimestamp("requested_at").toInstant(),
+                rs.getTimestamp("completed_at") == null ? null :
+                    rs.getTimestamp("completed_at").toInstant()))
+            .list();
     }
 
     @Schema(name = "RpcExchange", description = "Zapis wymiany RPC z urządzeniem")
