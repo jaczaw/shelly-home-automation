@@ -1,13 +1,13 @@
-<div class="min-h-screen bg-slate-100">
-  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+<div class="min-h-screen bg-slate-100 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+  <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
     <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
       <a class="flex items-center gap-3" routerLink="/dashboard">
         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-lg font-bold text-white">
           S
         </span>
         <span>
-          <span class="block text-sm font-semibold text-slate-900">{{ title() }}</span>
-          <span class="block text-xs text-slate-500">Shelly Gen3 · MQTT · HTTP · WebSocket</span>
+          <span class="block text-sm font-semibold text-slate-900 dark:text-slate-100">{{ title() }}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400">Shelly Gen3 · MQTT · HTTP · WebSocket</span>
         </span>
       </a>
 
@@ -16,24 +16,34 @@
           routerLink="/dashboard"
           routerLinkActive="bg-blue-600 text-white"
           [routerLinkActiveOptions]="{ exact: true }"
-          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           Dashboard
         </a>
         <a
           routerLink="/history"
           routerLinkActive="bg-blue-600 text-white"
-          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           Historia
         </a>
         <a
           routerLink="/diagnostics"
           routerLinkActive="bg-blue-600 text-white"
-          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+          class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
         >
           Diagnostyka
         </a>
+        <button
+          mat-icon-button
+          type="button"
+          [matMenuTriggerFor]="themeMenu"
+          aria-label="Wybierz motyw aplikacji"
+          title="Motyw aplikacji"
+          class="text-slate-600 dark:text-slate-300"
+        >
+          <mat-icon>{{ theme.isDark() ? 'dark_mode' : 'light_mode' }}</mat-icon>
+        </button>
       </nav>
     </div>
   </header>
@@ -42,3 +52,27 @@
     <router-outlet />
   </main>
 </div>
+
+<mat-menu #themeMenu="matMenu">
+  <button mat-menu-item type="button" (click)="setTheme('light')">
+    <mat-icon>light_mode</mat-icon>
+    <span>Jasny</span>
+    @if (theme.mode() === 'light') {
+      <mat-icon>check</mat-icon>
+    }
+  </button>
+  <button mat-menu-item type="button" (click)="setTheme('dark')">
+    <mat-icon>dark_mode</mat-icon>
+    <span>Ciemny</span>
+    @if (theme.mode() === 'dark') {
+      <mat-icon>check</mat-icon>
+    }
+  </button>
+  <button mat-menu-item type="button" (click)="setTheme('system')">
+    <mat-icon>settings_brightness</mat-icon>
+    <span>Systemowy</span>
+    @if (theme.mode() === 'system') {
+      <mat-icon>check</mat-icon>
+    }
+  </button>
+</mat-menu>

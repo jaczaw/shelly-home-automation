@@ -275,6 +275,8 @@ Frontend znajduje się w katalogu `frontend/` i używa:
 - Angular 20 ze standalone components, Signals i lazy loadingiem tras;
 - Angular Material 20 (toolbar, karty, taby, tabele, dialogi, snackbar, spinner);
 - Tailwind CSS 4 do layoutu, siatki i responsywności.
+- trybu jasnego, ciemnego i systemowego przełączanego w nagłówku aplikacji;
+  preferencja motywu jest zapisywana lokalnie w przeglądarce.
 
 Trasy:
 - `/dashboard` — stan urządzenia, sterowanie MQTT/HTTP/WebSocket i ostatnie wymiany RPC;

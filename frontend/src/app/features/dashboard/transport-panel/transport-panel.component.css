@@ -10,3 +10,11 @@ pre {
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
+
+:host-context(.dark) .mat-mdc-tab .mdc-tab__text-label {
+  color: #cbd5e1 !important;
+}
+
+:host-context(.dark) .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label {
+  color: #93c5fd !important;
+}

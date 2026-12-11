@@ -33,3 +33,17 @@ body {
   // Reset the user agent margin.
   margin: 0;
 }
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #020617;
+  color: #e2e8f0;
+}
+
+html.light body {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}

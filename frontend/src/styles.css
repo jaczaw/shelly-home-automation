@@ -18,6 +18,7 @@ body {
   max-width: 1280px;
   margin-inline: auto;
   padding: 1.5rem;
+  background-color: #f1f5f9;
 }
 
 @media (max-width: 640px) {
@@ -42,4 +43,139 @@ body {
 .snackbar-error .mat-mdc-snack-bar-label,
 .snackbar-info .mat-mdc-snack-bar-label {
   color: #fff;
+}
+
+/* Delikatne korekty wspólnych klas Tailwind dla trybu ciemnego. */
+.dark .bg-slate-50 {
+  background-color: #1e293b !important;
+}
+
+.dark .page-container {
+  background-color: #020617 !important;
+}
+
+.light .page-container,
+html:not(.dark) .page-container {
+  background-color: #f1f5f9 !important;
+}
+
+.dark .min-h-screen {
+  background-color: #020617 !important;
+}
+
+.light .min-h-screen,
+html:not(.dark) .min-h-screen {
+  background-color: #f1f5f9 !important;
+}
+
+.dark .bg-slate-100 {
+  background-color: #020617 !important;
+}
+
+.dark .bg-white,
+.dark .bg-white\/95 {
+  background-color: #0f172a !important;
+}
+
+.dark header {
+  background-color: rgb(15 23 42 / 0.95) !important;
+  border-color: #1e293b !important;
+}
+
+.light header,
+html:not(.dark) header {
+  background-color: rgb(255 255 255 / 0.95) !important;
+  border-color: #e2e8f0 !important;
+}
+
+.dark header a:not(.bg-blue-600) {
+  color: #cbd5e1 !important;
+}
+
+.light header a:not(.bg-blue-600),
+html:not(.dark) header a:not(.bg-blue-600) {
+  color: #475569 !important;
+}
+
+.dark header button {
+  color: #cbd5e1 !important;
+}
+
+.light header button,
+html:not(.dark) header button {
+  color: #475569 !important;
+}
+
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.dark .text-slate-700,
+.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+.dark .border-slate-200,
+.dark .border-slate-300,
+.dark .border-slate-100 {
+  border-color: #334155 !important;
+}
+
+.dark .mat-mdc-card {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+.dark .mat-mdc-card-title {
+  color: #f1f5f9 !important;
+}
+
+.light .mat-mdc-card-title,
+html:not(.dark) .mat-mdc-card-title {
+  color: #0f172a !important;
+}
+
+.dark .mat-mdc-tab .mdc-tab__text-label {
+  color: #cbd5e1 !important;
+}
+
+.dark .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label {
+  color: #93c5fd !important;
+}
+
+.dark .mat-mdc-tab-header {
+  border-bottom-color: #334155;
+}
+
+.dark .mat-mdc-card-subtitle {
+  color: #94a3b8;
+}
+
+.dark select {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+.dark .bg-red-50 {
+  background-color: #450a0a !important;
+}
+
+.dark .bg-amber-50 {
+  background-color: #451a03 !important;
+}
+
+.dark .bg-blue-50 {
+  background-color: #172554 !important;
+}
+
+.dark .text-red-800,
+.dark .text-amber-800,
+.dark .text-blue-800 {
+  color: #fecaca !important;
 }
